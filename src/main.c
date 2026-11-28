@@ -382,6 +382,8 @@ int main(short argc, char **argv)
             FrameStartHook(0);
             bCampaignStartupMode = 1;
 #ifdef SDL_PORT
+            if (SdlNetFlyDirectMission(nLaunchCampaign))
+                continue;
             /* The original transfer utility opens the barracks directly. */
             selection = nPilotTransferState ? 3 : Title_Sequence();
 #else
@@ -1594,7 +1596,12 @@ int HandleSpaceFlightControls(void)
             }
             break;
         case SCAN_A:
+#ifdef SDL_PORT
+            /* In a shared game only the host engages the autopilot. */
+            if (notRepeated && SdlNetAutopilotAllowed()) {
+#else
             if (notRepeated) {
+#endif
                 bMouseCursorVisible = 0;
                 if (get_mode(VDU_RIGHT) != VDU_MODE_NAVIGATION)
                     SelectCockpitVduMode(VDU_RIGHT, VDU_MODE_NAVIGATION);
@@ -2283,11 +2290,20 @@ int RunSpaceFlight(short entryNavPoint)
 
     while (nArcadeState == ARCADE_STATE_FLYING) {
         ReadPerformanceCounter(&liFrameStart);
+#ifdef SDL_PORT
+        SdlNetFrameTop();
+#endif
         if (HandleSpaceFlightControls() == -1) {
             nArcadeState = ARCADE_STATE_QUIT;
+#ifdef SDL_PORT
+            SdlNetStatusCheck();
+#endif
             break;
         }
         ReadPerformanceCounter(&liFlightAfterInputCounter);
+#ifdef SDL_PORT
+        SdlNetStatusCheck();
+#endif
         if (nArcadeState == ARCADE_STATE_FLYING) {
 #ifdef SDL_PORT
             SdlCaptureFlightPoses();
@@ -2337,6 +2353,9 @@ int RunSpaceFlight(short entryNavPoint)
         nUnusedFlightProfileTicksA = 0;
         nUnusedFlightProfileTicksB = 0;
         nUnusedFlightProfileTicksC = 0;
+#ifdef SDL_PORT
+        SdlNetStatusCheck();
+#endif
     }
 
 #ifdef SDL_PORT

@@ -202,6 +202,9 @@ void SetSpaceFlightFrameTiming(void)
     bSpaceFlightFrameTiming = 1;
     nFrameIntervalMs =
         (long)(1000.0 / fSpaceFlightFrameRate);
+#ifdef SDL_PORT
+    nFrameIntervalMs = SdlNetFrameInterval(nFrameIntervalMs);
+#endif
     nFrameDeadlineMs = 0;
 }
 

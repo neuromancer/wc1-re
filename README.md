@@ -145,6 +145,32 @@ ejecting, or dying; quit from the barracks menu.
 | `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 
+## Co-op over the network
+
+The port flies co-op missions with the Wing Commander multiplayer of
+[dosbox3d](https://github.com/fireflyk64/dosbox3d), native or
+[in the browser](https://fireflyk64.github.io/dosbox/): it speaks the same
+messages, so any mix of them can share a game. The host's game runs the
+mission; each wingman flies their own ship. As in dosbox3d, the settings are
+environment variables:
+
+| Variable | Effect |
+| --- | --- |
+| `WCROOM=code` | Meet in a lobbylink room (4 to 64 letters, digits, `-` or `_`); the first in hosts. Needs a build with `MODERN_LOBBY=1` |
+| `WCHOST=address` | Join the game hosted at that address over TCP |
+| `WCNET=1` | Host over TCP |
+| `WCPORT=port` | The TCP port, 13255 by default |
+| `WCPLAYERS=n` | The seats of a room this game creates: 2, or 3 for two wingmen |
+| `WCLOBBY=url` | The lobby server, https://pqrstuvw.xyz/lobbylink by default |
+| `MIS=n`, `SERIES=n` | Fly that mission at once, and again after a death |
+| `WCCALLSIGN`, `WCLASTNAME` | The pilot's names |
+| `WCFPS=n` | The host's frames a second, which set the game's speed |
+| `WCROCKS=on`, `soft` or `off`; `WCWINGBUMPS=harmless` or `game` | The host's asteroid fields, and collisions between the players' ships |
+
+In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and
+`/latency` change those settings. Any pilot's landing, ejection or death ends
+the mission for everyone, and the *Tiger's Claw* is landed on from astern.
+
 ## Build from source
 
 ```sh
@@ -154,7 +180,9 @@ make -j modern-gui
 
 This needs Python 3.10+, a C/C++ compiler, the SDL2 and LZO2 development
 packages, CMake, Rust, and a C++20 compiler; the game is written to
-`out-modern/`. `make -j` rebuilds the original `WC1.EXE`.
+`out-modern/`. `make -j` rebuilds the original `WC1.EXE`. `MODERN_LOBBY=1`
+adds multiplayer rooms (Rust's cargo builds their client), and
+`make check-net` tests the network messages.
 
 On Debian and Ubuntu, the packages are:
 

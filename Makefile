@@ -465,7 +465,7 @@ MODERN_PLATFORM_LIBS += -framework CoreText -framework CoreGraphics -framework C
 endif
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 MODERN_EXE_SUFFIX := .exe
-MODERN_PLATFORM_LIBS := -limm32 -lshell32
+MODERN_PLATFORM_LIBS := -limm32 -lshell32 -lws2_32
 endif
 
 # The SDL2 port builds with the host compiler, in its own tree.
@@ -665,6 +665,20 @@ MODERN_GAME_HOST_SRCS = \
 MODERN_GAME_HOST_CXX_SRCS = \
 	src/port/audio/originfx.cpp \
 	src/port/audio/wave.cpp
+# Co-op with dosbox3d's WC1 multiplayer; nanopb encodes its messages.
+MODERN_NET_SRCS = \
+	src/port/net/chat.c \
+	src/port/net/hooks.c \
+	src/port/net/link.c \
+	src/port/net/replay.c \
+	src/port/net/session.c \
+	src/port/net/transport.c \
+	src/port/net/wc1.pb.c \
+	src/port/net/wire.c
+MODERN_NANOPB_SRCS = \
+	third_party/nanopb/pb_common.c \
+	third_party/nanopb/pb_decode.c \
+	third_party/nanopb/pb_encode.c
 MODERN_YMFM_SRCS = \
 	third_party/ymfm/ymfm_adpcm.cpp \
 	third_party/ymfm/ymfm_opl.cpp \
@@ -709,12 +723,15 @@ MODERN_IX_OBJS = \
 	$(patsubst src/%.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_IX_SRCS))
 MODERN_BASE_HOST_OBJS = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_BASE_HOST_SRCS))
 MODERN_YMFM_OBJS = $(patsubst %.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_YMFM_SRCS))
+MODERN_NET_OBJS = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_NET_SRCS))
+MODERN_NANOPB_OBJS = $(patsubst %.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_NANOPB_SRCS))
 MODERN_MUNT_OBJS = $(patsubst %.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_MUNT_SRCS))
 MODERN_GAME_HOST_OBJS = \
 	$(MODERN_OUT_DIR)/obj/towns_font.o \
 	$(MODERN_OUT_DIR)/obj/hires_cockpit_font.o \
 	$(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_GAME_HOST_SRCS)) \
 	$(patsubst src/%.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_GAME_HOST_CXX_SRCS)) \
+	$(MODERN_NET_OBJS) $(MODERN_NANOPB_OBJS) \
 	$(MODERN_YMFM_OBJS) $(MODERN_MUNT_OBJS)
 MODERN_LAUNCHER_OBJ = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_LAUNCHER_SRC))
 MODERN_STATIC_GUI_LAUNCHER_OBJ = $(MODERN_OUT_DIR)/obj/port/platform/launcher_gui.o
@@ -902,13 +919,58 @@ $(MODERN_MUNT_OBJS): $(MODERN_OUT_DIR)/obj/third_party/munt/%.o: third_party/mun
 
 $(MODERN_OUT_DIR)/obj/port/audio/mt32.o: MODERN_CPPFLAGS += -Ithird_party/munt
 
+NANOPB_CPPFLAGS = -Ithird_party/nanopb -DPB_ENABLE_MALLOC=1
+$(MODERN_NET_OBJS): MODERN_CPPFLAGS += $(NANOPB_CPPFLAGS)
+
+# Rooms (lobbylink's WebRTC rooms, the browser's only way to play) link
+# wclobby, a Rust static library: MODERN_LOBBY=1 builds it with cargo.
+MODERN_LOBBY ?= 0
+WCLOBBY_DIR = third_party/wclobby
+WCLOBBY_TARGET_DIR = $(MODERN_OUT_DIR)/wclobby
+WCLOBBY_LIB = $(WCLOBBY_TARGET_DIR)/release/libwclobby.a
+WCLOBBY_SYSTEM_LIBS = -lpthread -lm -ldl
+ifeq ($(UNAME_S),Darwin)
+WCLOBBY_SYSTEM_LIBS = -framework Security -framework CoreFoundation \
+	-framework SystemConfiguration
+endif
+ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
+WCLOBBY_SYSTEM_LIBS = -lws2_32 -luserenv -lbcrypt -lntdll -lcrypt32 -lsecur32
+endif
+MODERN_NET_LOBBY_FLAG = $(MODERN_OUT_DIR)/net-lobby.flag
+ifeq ($(MODERN_LOBBY),1)
+MODERN_NET_LIBS = $(abspath $(WCLOBBY_LIB)) $(WCLOBBY_SYSTEM_LIBS)
+$(MODERN_OUT_DIR)/obj/port/net/transport.o: MODERN_CPPFLAGS += \
+	-DSDL_NET_LOBBY=1 -I$(WCLOBBY_DIR)/include
+$(MODERN_OUT_DIR)/obj/port/net/transport.o: $(WCLOBBY_LIB)
+endif
+$(MODERN_OUT_DIR)/obj/port/net/transport.o: $(MODERN_NET_LOBBY_FLAG)
+
+# Rebuild the transport when MODERN_LOBBY changes.
+$(MODERN_NET_LOBBY_FLAG): FORCE
+	@mkdir -p $(dir $@)
+	@echo $(MODERN_LOBBY) | cmp -s - $@ || echo $(MODERN_LOBBY) > $@
+
+$(WCLOBBY_LIB): $(wildcard $(WCLOBBY_DIR)/src/*.rs $(WCLOBBY_DIR)/Cargo.*) \
+		$(shell find third_party/lobbylink/clients/rust -name '*.rs' -o -name Cargo.toml 2>/dev/null)
+	@command -v cargo >/dev/null 2>&1 || { \
+		echo "MODERN_LOBBY=1 needs Rust's cargo to build wclobby." >&2; \
+		exit 1; \
+	}
+	cargo build --release --locked --manifest-path $(WCLOBBY_DIR)/Cargo.toml \
+		--target-dir $(WCLOBBY_TARGET_DIR)
+	@touch $@
+
+.PHONY: FORCE
+FORCE:
+
+$(MODERN_NANOPB_OBJS): $(MODERN_OUT_DIR)/obj/%.o: %.c | modern-check-deps
+	@mkdir -p $(dir $@)
+	$(MODERN_CC) $(NANOPB_CPPFLAGS) $(MODERN_CFLAGS) \
+		$(MODERN_SECTION_FLAGS) $(MODERN_SANITIZER_FLAGS) \
+		$(MODERN_DEPFLAGS) -c $< -o $@
+
 # The network messages: src/port/net/wc1.proto comes from dosbox3d through
 # bin/sync-wcnet.py, and nanopb_generator (pip install nanopb) makes the C.
-NANOPB_CPPFLAGS = -Ithird_party/nanopb -DPB_ENABLE_MALLOC=1
-MODERN_NANOPB_SRCS = \
-	third_party/nanopb/pb_common.c \
-	third_party/nanopb/pb_decode.c \
-	third_party/nanopb/pb_encode.c
 NANOPB_GENERATOR ?= nanopb_generator
 .PHONY: net-proto check-net
 net-proto:
@@ -953,7 +1015,7 @@ $(MODERN_TARGET): \
 	@mkdir -p $(dir $@)
 	$(MODERN_CXX) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) \
 		$^ $(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) \
-		$(MODERN_PLATFORM_LIBS) \
+		$(MODERN_NET_LIBS) $(MODERN_PLATFORM_LIBS) \
 		$(MODERN_DEAD_STRIP_FLAGS) -o $@
 
 run-modern: modern

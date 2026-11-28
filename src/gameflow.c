@@ -179,6 +179,9 @@ unsigned int UpdateSeries(void)
         stCampaignState.promotionScore++;
     stCampaignState.seriesScore = (
         stCampaignState.seriesScore + playerScore);
+#ifdef SDL_PORT
+    SdlNetVictoryCalc();
+#endif
     stCampaignState.currentMission++;
 
     if (stCampaignState.currentMission >=
@@ -263,7 +266,13 @@ unsigned int StartNewCampaign(short campaign)
     bCampaignActive = 1;
     ResetCampaignData();
     bCampaignStartupMode = 1;
+#ifdef SDL_PORT
+    /* A session's MIS and SERIES start their mission without the opening. */
+    if (!SdlNetDirectMission(0, 0))
+        RunTrainSim();
+#else
     RunTrainSim();
+#endif
     stCampaignState.campaignIndex = campaign;
     nCampaignDataSet = campaign;
     bCampaignStartupMode = 0;
@@ -327,6 +336,9 @@ short GameFlow(void)
         }
         PumpWindowMessages();
     } while (launchMission == 0);
+#ifdef SDL_PORT
+    SdlNetMissionStarting();
+#endif
 
     bKeyEventQueueEnabled = 1;
     nDebriefingPersonality = *(short *)(
@@ -355,6 +367,7 @@ retry_mission:
     flightResult = RunSpaceFlight(-1);
 #ifdef SDL_PORT
     SdlEndHiResHudFlight();
+    SdlNetMissionEnded();
 #endif
 
     switch (flightResult) {
@@ -375,7 +388,7 @@ retry_mission:
             stranded_sequence();
         free_3Space();
 #ifdef SDL_PORT
-        if (SdlRetryMission())
+        if (!SdlNetSessionRunning() && SdlRetryMission())
             goto retry_mission;
 #endif
         if (nArcadeState == ARCADE_STATE_STRANDED)
@@ -393,7 +406,7 @@ retry_mission:
         stranded_sequence();
         free_3Space();
 #ifdef SDL_PORT
-        if (SdlRetryMission())
+        if (!SdlNetSessionRunning() && SdlRetryMission())
             goto retry_mission;
 #endif
         return 0;
@@ -401,7 +414,7 @@ retry_mission:
         death_sequence();
         free_3Space();
 #ifdef SDL_PORT
-        if (SdlRetryMission())
+        if (!SdlNetSessionRunning() && SdlRetryMission())
             goto retry_mission;
 #endif
         funeral_sequence(1);

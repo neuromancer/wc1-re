@@ -1159,6 +1159,9 @@ short BarracksScreen(void)
     char *savedLabels[4];
     struct Shape *poster;
 
+    /* A session's MIS and SERIES fly on without the barracks. */
+    if (SdlNetBarracks())
+        return 7;
     /* The poster is SM2.EXE's; the other campaigns and the transfer
        barracks end the table before it. */
     aBarracksMenuRegions[20].frame =

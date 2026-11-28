@@ -528,6 +528,8 @@ int new_sphere_shapes(MissionNavPoint *navPoint)
        WC1's disk packet cache and viewport setup have no SDL resource here. */
     if (SdlSwcFlightActive())
         return 0;
+    if (SdlNetSkipSphereShapes(navPoint))
+        return 0;
 #endif
     GetScreenUpdateFlag();
     slot = 1;
@@ -940,6 +942,10 @@ short init_ship(short missionShip, short navPoint)
 
     if (missionShip == -1)
         return -1;
+#ifdef SDL_PORT
+    if (SdlNetInitShip(missionShip, navPoint, &obj))
+        return obj;
+#endif
     record = &aMissionShips[missionShip];
     type = record->type;
     if (type == OBJECT_TYPE_ASTEROID_FIELD ||

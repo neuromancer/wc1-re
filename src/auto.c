@@ -37,6 +37,7 @@ void visit_the_cinema(int view, int obj, short frames)
         nSwcCinemaResult = SdlSwcVisitCinema(view, obj, frames);
         return;
     }
+    SdlNetAutopilotBegin(view, obj, frames);
 #endif
     savedOriginUnlock = nOriginDevUnlock;
     savedInputFlag = bPlayerVulnerable;
@@ -332,6 +333,9 @@ void auto_pilot_sequence(void)
         }
 #endif
         Update_3Space();
+#ifdef SDL_PORT
+        SdlNetAutopilotFinished();
+#endif
         if (bCockpitlessView == 0) {
             force_view(0, 0);
             SetMousePosition(
