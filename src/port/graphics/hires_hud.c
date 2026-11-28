@@ -1,6 +1,7 @@
 /* Hi-res HUD text (issues #29 and #37): in flight, the enhanced renderer
  * shows cockpit text, nav labels and HUD messages at twice the resolution,
- * in Trov's double-resolution cockpit font or FONTS.FNT's conversation font.
+ * in Trov's double-resolution cockpit font (English, German, Spanish or
+ * French) or FONTS.FNT's conversation font.
  *
  * The game still draws all its text at 320x200. DrawFontGlyph records each
  * letter as it draws it: the cell, the character, its colour and the cell's
@@ -20,7 +21,13 @@
 
 /* Generated from third_party/double-resolution-cockpit-font (CC BY 4.0). */
 extern const unsigned char abHiResCockpitFont[];
+extern const unsigned char abHiResCockpitFontDe[];
+extern const unsigned char abHiResCockpitFontEs[];
+extern const unsigned char abHiResCockpitFontFr[];
 extern const unsigned int nHiResCockpitFontSize;
+extern const unsigned int nHiResCockpitFontDeSize;
+extern const unsigned int nHiResCockpitFontEsSize;
+extern const unsigned int nHiResCockpitFontFrSize;
 
 #define HIRES_HUD_GLYPH_CAPACITY 1024
 /* Text drawn off screen until it is copied: HUD messages in the space
@@ -29,14 +36,26 @@ extern const unsigned int nHiResCockpitFontSize;
 #define HIRES_HUD_CELL_WIDTH 16
 #define HIRES_HUD_CELL_HEIGHT 8
 #define HIRES_HUD_TEXT_FONT 0
-/* FONTS.FNT's cockpit font, as the Kilrathi Saga and DOS releases ship it:
-   its size and SDL_crc32. The Spanish and French catalogs add glyphs to it
-   and the German patch redraws some, so only English text matches. */
 #define HIRES_HUD_COCKPIT_FONT 2
-#define HIRES_HUD_COCKPIT_FONT_SIZE 4342
-#define HIRES_HUD_COCKPIT_FONT_CRC 0xb2f668c0u
 /* How many presents a hidden glyph whose whole line is gone is kept. */
 #define HIRES_HUD_HIDDEN_FRAME_LIMIT 15
+
+/* The cockpit fonts the double-resolution fonts redraw, by the size and
+   SDL_crc32 of FONTS.FNT's section 2 as the game loads it: the original, the
+   original with the Spanish or French catalog's glyphs (so a change to
+   translations/<language>/glyphs.json changes these), and the German fan
+   patch's. With any other, the conversation font stands in. */
+static const struct {
+    unsigned int size;
+    Uint32 crc;
+    const unsigned char *font;
+    const unsigned int *fontSize;
+} g_aHiResCockpitFonts[] = {
+    {4342, 0xb2f668c0u, abHiResCockpitFont, &nHiResCockpitFontSize},
+    {4474, 0x56d9aebcu, abHiResCockpitFontDe, &nHiResCockpitFontDeSize},
+    {4612, 0x2d9aa4fau, abHiResCockpitFontEs, &nHiResCockpitFontEsSize},
+    {4672, 0x229354b3u, abHiResCockpitFontFr, &nHiResCockpitFontFrSize},
+};
 
 typedef struct HiResGlyph {
     const unsigned char *buffer;
@@ -80,9 +99,9 @@ static int g_nHiResHudFlightDepth;
 static unsigned char *g_pHiResFont;
 static size_t g_nHiResFontSize;
 static int g_bHiResFontUnavailable;
-/* 1 when the game's cockpit font is the original, -1 when it is not, 0
-   until checked. */
-static int g_nHiResCockpitFontOriginal;
+/* The g_aHiResCockpitFonts entry for the game's cockpit font, -1 when it
+   has none, -2 until checked. */
+static int g_nHiResCockpitFont = -2;
 static HiResGlyph g_aHiResGlyphs[HIRES_HUD_GLYPH_CAPACITY];
 static HiResGlyph g_aHiResOffscreenGlyphs[HIRES_HUD_OFFSCREEN_GLYPH_CAPACITY];
 /* The letters on the screen, and those drawn off screen. */
@@ -153,34 +172,40 @@ static int LoadHiResFont(void)
     return g_pHiResFont != 0;
 }
 
-/* Whether the game's cockpit font, loaded as the game loads it with the
-   selected catalog, is the original that the double-resolution font
-   redraws: with any other, its characters may not be the redrawn ones. */
-static int HiResCockpitFontIsOriginal(void)
+/* The g_aHiResCockpitFonts entry that redraws the game's cockpit font,
+   loaded as the game loads it with the selected catalog, or -1: another
+   font's characters may not be the redrawn ones. */
+static int FindHiResCockpitFont(void)
 {
     unsigned char *font;
+    unsigned int index;
     unsigned int size;
 
-    if (g_nHiResCockpitFontOriginal == 0 && pDiskFileRecords != 0) {
+    if (g_nHiResCockpitFont == -2 && pDiskFileRecords != 0) {
+        g_nHiResCockpitFont = -1;
         font = CopyFontPacket(HIRES_HUD_COCKPIT_FONT, &size);
-        g_nHiResCockpitFontOriginal =
-            font != 0 && size == HIRES_HUD_COCKPIT_FONT_SIZE &&
-                    SDL_crc32(0, font, size) == HIRES_HUD_COCKPIT_FONT_CRC
-                ? 1
-                : -1;
+        for (index = 0; font != 0 &&
+             index < SDL_arraysize(g_aHiResCockpitFonts); index++) {
+            if (size == g_aHiResCockpitFonts[index].size &&
+                SDL_crc32(0, font, size) == g_aHiResCockpitFonts[index].crc)
+                g_nHiResCockpitFont = (int)index;
+        }
         free(font);
     }
-    return g_nHiResCockpitFontOriginal > 0;
+    return g_nHiResCockpitFont >= 0 ? g_nHiResCockpitFont : -1;
 }
 
 /* The hi-res font for text the game draws in cells this many rows tall, or
-   NULL: the double-resolution cockpit font for the cockpit font's 6-row
-   cells, when it applies, and otherwise the conversation font. */
+   NULL: a double-resolution font for the cockpit font's 6-row cells, when
+   one redraws it, and otherwise the conversation font. */
 static const unsigned char *HiResFontFor(int cellHeight, size_t *size)
 {
-    if (cellHeight == 6 && HiResCockpitFontIsOriginal()) {
-        *size = nHiResCockpitFontSize;
-        return abHiResCockpitFont;
+    int cockpitFont;
+
+    cockpitFont = cellHeight == 6 ? FindHiResCockpitFont() : -1;
+    if (cockpitFont >= 0) {
+        *size = *g_aHiResCockpitFonts[cockpitFont].fontSize;
+        return g_aHiResCockpitFonts[cockpitFont].font;
     }
     *size = 0;
     if (!LoadHiResFont())
@@ -204,7 +229,7 @@ void SdlResetHiResHudFont(void)
     g_pHiResFont = 0;
     g_nHiResFontSize = 0;
     g_bHiResFontUnavailable = 0;
-    g_nHiResCockpitFontOriginal = 0;
+    g_nHiResCockpitFont = -2;
     ForgetHiResGlyphs();
     g_bHiResLayerVisible = 0;
 }
@@ -927,8 +952,8 @@ static void DrawHiResGlyph(const HiResGlyph *glyph, const unsigned char *font,
     }
 }
 
-/* Draws a run of count adjacent glyphs on the layer. The double-resolution
-   cockpit font redraws each letter at twice its cell's size, so each glyph
+/* Draws a run of count adjacent glyphs on the layer. A font twice the
+   cells' height redraws each letter at twice its cell's size, so each glyph
    takes its cell's place; another font keeps its own spacing across the
    run. */
 static void DrawHiResRun(const HiResGlyph *run, unsigned int count)
@@ -950,7 +975,7 @@ static void DrawHiResRun(const HiResGlyph *run, unsigned int count)
     font = HiResFontFor(run[0].height, &fontSize);
     if (font == 0)
         return;
-    if (font == abHiResCockpitFont) {
+    if ((font[0] | (font[1] << 8)) == run[0].height * SDL_PORT_HIRES_SCALE) {
         for (index = 0; index < count; index++) {
             glyph = &run[index];
             bitmap = FindHiResGlyph(font, fontSize, glyph->character, &width,

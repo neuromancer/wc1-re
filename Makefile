@@ -853,11 +853,16 @@ $(MODERN_OUT_DIR)/obj/towns_font.o: $(MODERN_OUT_DIR)/towns_font.c | modern-chec
 	@mkdir -p $(dir $@)
 	$(MODERN_CC) $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
 
-# The hi-res HUD's double-size cockpit font (CC BY 4.0, see its README.md).
-$(MODERN_OUT_DIR)/hires_cockpit_font.c: third_party/double-resolution-cockpit-font/cockpit-font-2x.bin bin/compileHiResFont.py
+# The hi-res HUD's double-size cockpit fonts (CC BY 4.0, see their README.md).
+HIRES_FONT_DIR := third_party/double-resolution-cockpit-font
+HIRES_FONTS := $(addprefix $(HIRES_FONT_DIR)/cockpit-font-2x,.bin -de.bin -es.bin -fr.bin)
+$(MODERN_OUT_DIR)/hires_cockpit_font.c: $(HIRES_FONTS) bin/compileHiResFont.py
 	@mkdir -p $(dir $@)
-	python3 bin/compileHiResFont.py $< $@ --height 12 \
-		--symbol abHiResCockpitFont --size-symbol nHiResCockpitFontSize
+	python3 bin/compileHiResFont.py $@ --height 12 \
+		--font $(HIRES_FONT_DIR)/cockpit-font-2x.bin abHiResCockpitFont nHiResCockpitFontSize \
+		--font $(HIRES_FONT_DIR)/cockpit-font-2x-de.bin abHiResCockpitFontDe nHiResCockpitFontDeSize \
+		--font $(HIRES_FONT_DIR)/cockpit-font-2x-es.bin abHiResCockpitFontEs nHiResCockpitFontEsSize \
+		--font $(HIRES_FONT_DIR)/cockpit-font-2x-fr.bin abHiResCockpitFontFr nHiResCockpitFontFrSize
 
 $(MODERN_OUT_DIR)/obj/hires_cockpit_font.o: $(MODERN_OUT_DIR)/hires_cockpit_font.c | modern-check-deps
 	@mkdir -p $(dir $@)

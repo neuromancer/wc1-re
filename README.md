@@ -127,9 +127,10 @@ remembers your folder and options.
 - Optional extras: an enhanced renderer that draws ships at full resolution
   while keeping the original artwork, cockpit, and HUD, and can also show the
   flight HUD's text at double resolution (launcher checkbox or `--hires-hud`):
-  cockpit text in Trov's double-resolution cockpit font, for English, and
-  radio messages in the game's larger 11-pixel font; EGA colours; the restored
-  startup intro; a cockpitless view; and a cheat mode.
+  cockpit text in Trov's double-resolution cockpit font, for English, German,
+  Spanish and French, and radio messages in the game's larger 11-pixel font;
+  EGA colours; the restored startup intro; a cockpitless view; and a cheat
+  mode.
 
 | Enhanced renderer | Enhanced cockpit combat |
 | --- | --- |
