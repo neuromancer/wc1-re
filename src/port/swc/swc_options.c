@@ -174,9 +174,17 @@ static void SwcDrawOptionNotice(SDL_Renderer *renderer)
 
 void SdlPresentSwcFrame(SDL_Renderer *renderer)
 {
+    SDL_RendererInfo info;
+    int vsync = SdlDrawingInterpolatedFrame();
+
     if (SdlScreenshotRequested())
         SwcShowOptionNotice(SdlSaveRendererScreenshot(renderer, NULL));
     SwcDrawOptionNotice(renderer);
+    /* Smooth spaceflight's frames wait for the display; the other scenes
+       pace themselves. */
+    if (SDL_GetRendererInfo(renderer, &info) == 0 &&
+        ((info.flags & SDL_RENDERER_PRESENTVSYNC) != 0) != vsync)
+        SDL_RenderSetVSync(renderer, vsync);
     SDL_RenderPresent(renderer);
 }
 

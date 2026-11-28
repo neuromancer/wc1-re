@@ -982,6 +982,7 @@ static void SwcFlightTick(const Uint8 *heldKeys, Uint32 mouseButtons)
     }
     players_flight_dynamics();
     /* Use the same world update and periodic hazard checks as Win32. */
+    SdlCaptureFlightPoses();
     Update_3Space();
     if (nArcadeState == 1) {
         /* Landing ends FlyingLoop in SWC GameFlow. Do not let another
@@ -1152,6 +1153,8 @@ static int SwcDrawFlight(SDL_Renderer *renderer, SDL_Texture *cockpit,
        forward origin; external/cockpitless views retain (160,100). */
     int centreY = !cockpitless && nCameraViewMode <= 3 ? swcCockpitViewCenter.y : 100;
 
+    if (!SdlDrawingInterpolatedFrame())
+        SdlRecordDrawnFlightView();
     SwcTransformObjectsToView();
     /* Draw_3Space_Frame creates transient attachments after projection.
        Redraws retain their local offsets and consume no further randomness. */
@@ -1309,6 +1312,27 @@ border:
     return 0;
 }
 
+/* Smooth spaceflight: the steps are drawn as before but not shown. Frames
+ * like this one show the flight elapsed/interval of the way from the step
+ * before to the last, one each display refresh, and change nothing the
+ * game keeps. */
+static int SwcPresentInBetweenFrame(SDL_Renderer *renderer, SDL_Texture *cockpit,
+                                    const SwcCmf *cockpitCmf, const SwcCmf *spaceCmf,
+                                    const SDL_Color colors[256],
+                                    SwcFlightImages images[OBJECT_TYPE_COUNT],
+                                    int cockpitless, Uint32 elapsed, Uint32 interval)
+{
+    int result;
+
+    if (!SdlBeginInterpolatedFlightFrame((int)SDL_min(256, elapsed * 256 / SDL_max(1, interval))))
+        return 0;
+    result = SwcDrawFlight(renderer, cockpit, cockpitCmf, spaceCmf, colors, images, cockpitless);
+    if (result == 0)
+        SdlPresentSwcFrame(renderer);
+    SdlEndInterpolatedFlightFrame();
+    return result;
+}
+
 /* CODE_09 FlyingLoop +0x0ab8: the pause message, three centred lines; the
  * first two name the port's pause keys. */
 static int SwcDrawPauseMessage(SDL_Renderer *renderer, const SDL_Color colors[256])
@@ -1402,6 +1426,7 @@ int SdlSwcVisitCinema(int view, int obj, short frames)
     SdlStopSwcAfterburnerSound();
     SdlPlaySwcSound(17, 255); /* CODE_14 visit_the_cinema +0x0028. */
     focused = (SDL_GetWindowFlags(swcCinemaWindow) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    SdlResetFrameInterpolation();
     previous = SDL_GetTicks();
     while (frames > 0) {
         current = SDL_GetTicks();
@@ -1440,6 +1465,7 @@ int SdlSwcVisitCinema(int view, int obj, short frames)
         }
         if (frames > 0 && elapsed >= interval) {
             nTickCount60Hz = (unsigned int)((uint64_t)current * 60 / 1000);
+            SdlCaptureFlightPoses();
             Update_3Space();
             SwcUpdateStarField();
             check_next_wave();
@@ -1455,14 +1481,24 @@ int SdlSwcVisitCinema(int view, int obj, short frames)
                 result = -1;
                 goto done;
             }
-            SdlPresentSwcFrame(swcCinemaRenderer);
+            /* Smooth spaceflight shows the steps, but the last, through the
+               frames between them. */
+            if (!SdlFrameInterpolationEnabled() || frames == 1)
+                SdlPresentSwcFrame(swcCinemaRenderer);
             nRenderedSpaceFrame++;
             frames--;
             elapsed -= interval;
         }
+        if (focused && frames > 0 &&
+            SwcPresentInBetweenFrame(swcCinemaRenderer, NULL, swcCinemaCockpitCmf,
+                swcCinemaSpaceCmf, swcCinemaColors, swcCinemaImages, 1, elapsed, interval) != 0) {
+            result = -1;
+            goto done;
+        }
         SDL_Delay(!focused ? 8 : 1);
     }
 done:
+    SdlResetFrameInterpolation();
     SdlStopSwcSound(17);
     SdlPauseSwcSound(0);
     nCameraViewMode = savedView;
@@ -1568,6 +1604,7 @@ static int SwcRunFlightScene(enum SwcFlightScene scene, int canContinue)
     int activate;
     int configured = 0;
     int titleMenu = scene == SWC_FLIGHT_TITLE;
+    int smooth;
     int selected = canContinue ? 2 : 1;
     int savedVulnerable = bPlayerVulnerable;
     short pilot = -1;
@@ -1686,6 +1723,7 @@ static int SwcRunFlightScene(enum SwcFlightScene scene, int canContinue)
     SwcGenerateStars();
     nRenderedSpaceFrame = 0;
     focused = (SDL_GetWindowFlags(swcCinemaWindow) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    SdlResetFrameInterpolation();
     previous = SDL_GetTicks();
     for (;;) {
         now = SDL_GetTicks();
@@ -1782,9 +1820,13 @@ static int SwcRunFlightScene(enum SwcFlightScene scene, int canContinue)
         previous = now;
         /* Unfocused scenes still redraw the frozen picture, including
          * after window exposure, resize or fullscreen changes. */
+        smooth = focused && SdlFrameInterpolationEnabled();
         if (!focused)
             goto draw_scene;
         if (elapsed < 50) {
+            /* Smooth spaceflight draws the scene between the steps too. */
+            if (smooth && SdlBeginInterpolatedFlightFrame(elapsed * 256 / 50))
+                goto draw_scene;
             SDL_Delay(8);
             continue;
         }
@@ -1812,6 +1854,7 @@ static int SwcRunFlightScene(enum SwcFlightScene scene, int canContinue)
             aeShipMissionType[nYourWingman] = MISSION_TYPE_COME_HOME;
         }
         nTickCount60Hz = (unsigned int)((uint64_t)now * 60 / 1000);
+        SdlCaptureFlightPoses();
         Update_3Space();
         SwcUpdateSceneCamera();
         SwcUpdateStarField();
@@ -1833,14 +1876,24 @@ draw_scene:
                 200, swcCinemaColors[129], "Press <sp> to continue") != 0) {
             goto done;
         }
-        SdlPresentSwcFrame(swcCinemaRenderer);
+        /* Smooth spaceflight shows the steps through the frames between
+           them, which the display's refresh paces. */
+        if (!smooth || SdlDrawingInterpolatedFrame())
+            SdlPresentSwcFrame(swcCinemaRenderer);
+        if (SdlDrawingInterpolatedFrame()) {
+            SdlEndInterpolatedFlightFrame();
+            continue;
+        }
         if (titleMenu && ticks > 10000) {
             result = SWC_MOVIE_SKIPPED;
             break;
         }
-        SDL_Delay(8);
+        if (!smooth)
+            SDL_Delay(8);
     }
 done:
+    SdlEndInterpolatedFlightFrame();
+    SdlResetFrameInterpolation();
     SDL_strlcpy(failure, SDL_GetError(), sizeof(failure));
     if (scene == SWC_FLIGHT_EJECTION) {
         /* Skipping the presentation still loses the abandoned ship. */
@@ -1916,6 +1969,7 @@ int SdlRunSwcMission(const char *missionPath, int cockpitless, int fullscreen,
     Uint32 elapsed = 0;
     Uint32 lastDraw = 0;
     int redraw = 1;
+    int smooth;
     char path[PATH_MAX];
     char failure[256];
     int shipCount;
@@ -2155,6 +2209,7 @@ begin_flight:
     paused = 0;
     elapsed = 0;
     redraw = 1;
+    SdlResetFrameInterpolation();
     focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
     SdlUpdateSwcFlightMusic();
     SdlPauseSwcSound(!focused);
@@ -2723,6 +2778,12 @@ begin_flight:
             result = 0;
             goto done;
         }
+        /* Smooth spaceflight shows the steps through the frames between
+           them while the flight runs; a pause shows the step itself, and
+           what follows it starts from there. */
+        smooth = focused && !paused && SdlFrameInterpolationEnabled();
+        if (!smooth)
+            SdlResetFrameInterpolation();
         /* Like Win32, draw after updating the world. Polling input need not
            rasterize the same CMF sprites again between simulation ticks.
            Periodic redraws also expire option notices while paused. */
@@ -2732,9 +2793,17 @@ begin_flight:
                 goto done;
             if (paused && SwcDrawPauseMessage(renderer, colors) != 0)
                 goto done;
-            SdlPresentSwcFrame(renderer);
+            if (!smooth)
+                SdlPresentSwcFrame(renderer);
             lastDraw = SDL_GetTicks();
             redraw = 0;
+        }
+        /* The display's refresh paces these frames. */
+        if (smooth) {
+            if (SwcPresentInBetweenFrame(renderer, swcCockpitTexture, &cockpitCmf, &spaceCmf,
+                    colors, images, cockpitless, elapsed, tickInterval) != 0)
+                goto done;
+            continue;
         }
         /* Do not add another polling delay when rendering used the time
            remaining until the next physics tick. */

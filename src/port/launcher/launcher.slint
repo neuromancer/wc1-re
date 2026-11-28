@@ -468,7 +468,6 @@ export component LauncherWindow inherits Window {
                                     CheckBox {
                                         height: 26px;
                                         text: @tr("Smooth spaceflight");
-                                        enabled: !root.swc-demo;
                                         checked <=> root.frame-interpolation;
                                     }
                                 }

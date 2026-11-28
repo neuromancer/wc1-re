@@ -1,7 +1,9 @@
-/* Smooth spaceflight (issues #5 and #38): between WC1's steps, frames drawn
+/* Smooth spaceflight (issues #5 and #38): between the steps, frames drawn
  * with each object part of the way from its previous pose. An in-between
  * frame restores everything it writes, so the simulation is the same with or
- * without it; the view runs one step behind. */
+ * without it; the view runs one step behind. WC1's frames are drawn here;
+ * SWC draws its own between SdlBeginInterpolatedFlightFrame and
+ * SdlEndInterpolatedFlightFrame (swc_flight.c). */
 #include "wc1.h"
 
 #include "video_internal.h"
@@ -144,6 +146,11 @@ static int g_bPreviousDrawnScalesValid;
 void SdlSetFrameInterpolation(int enabled)
 {
     g_bFrameInterpolation = enabled != 0;
+}
+
+int SdlFrameInterpolationEnabled(void)
+{
+    return g_bFrameInterpolation;
 }
 
 int SdlDrawingInterpolatedFrame(void)
@@ -323,11 +330,16 @@ void SdlSnapshotFlightChildren(void)
                      sizeof(FixedVector)) != 0));
     }
     g_bChildOffsetsValid = 1;
-    g_nDrawnView = nCameraViewMode;
-    g_cDrawnViewObject = cViewObject;
+    SdlRecordDrawnFlightView();
     /* Nothing is drawn yet. */
     g_bStepViewBackgroundValid = CopyViewBuffer(g_abStepViewBackground, 0);
     g_stStepViewBuffer = stSpaceBufferViewport;
+}
+
+void SdlRecordDrawnFlightView(void)
+{
+    g_nDrawnView = nCameraViewMode;
+    g_cDrawnViewObject = cViewObject;
 }
 
 /* RunSpaceFlight, after RenderSpaceViewFrame and before update_cockpit. */
@@ -538,6 +550,24 @@ static void InterpolatePoses(int alpha)
     }
 }
 
+int SdlBeginInterpolatedFlightFrame(int alpha)
+{
+    if (!g_bFrameInterpolation || !SaveFlightState())
+        return 0;
+    if (g_bPreviousPosesValid && alpha < 256)
+        InterpolatePoses(alpha);
+    g_bInterpolatedPass = 1;
+    return 1;
+}
+
+void SdlEndInterpolatedFlightFrame(void)
+{
+    if (!g_bInterpolatedPass)
+        return;
+    g_bInterpolatedPass = 0;
+    RestoreFlightState();
+}
+
 /* Where the mouse-steering pointer would be if the mouse moved now; 0 when
    the mouse is outside the window. */
 static int LiveSteeringPointer(short *x, short *y)
@@ -615,7 +645,7 @@ void SdlDrawInterpolatedFlightFrame(int alpha)
     short pointerY;
     int passBufferSaved;
 
-    if (!SaveFlightState())
+    if (!SdlBeginInterpolatedFlightFrame(alpha))
         return;
     /* The mouse-steering pointer follows the mouse between the steps too;
        the steps still steer from the mouse events as before. */
@@ -624,9 +654,6 @@ void SdlDrawInterpolatedFlightFrame(int alpha)
         stMouseCursorState.x = pointerX;
         stMouseCursorState.y = pointerY;
     }
-    if (g_bPreviousPosesValid && alpha < 256)
-        InterpolatePoses(alpha);
-    g_bInterpolatedPass = 1;
     transform_objects_to_your_view();
     for (obj = 0; obj < SPACE_OBJECT_COUNT; obj++) {
         if (aeObjectClass[obj] != OBJECT_CLASS_FIXED_OBJECT)
@@ -713,9 +740,8 @@ void SdlDrawInterpolatedFlightFrame(int alpha)
         SdlLiveJoystickSteering(&stRotationInput.x, &stRotationInput.y);
         animate_pilot();
     }
-    g_bInterpolatedPass = 0;
     SdlPresentCurrentFrame(stScreenView.pixels);
-    RestoreFlightState();
+    SdlEndInterpolatedFlightFrame();
 }
 
 /* Presents the in-between frames due before the next step, the last at the

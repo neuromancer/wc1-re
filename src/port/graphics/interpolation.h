@@ -8,10 +8,21 @@ extern "C" {
 
 /* Spaceflight frame interpolation (src/port/graphics/interpolation.c). */
 void SdlSetFrameInterpolation(int enabled);
+int SdlFrameInterpolationEnabled(void);
 void SdlResetFrameInterpolation(void);
 void SdlCaptureFlightPoses(void);
 void SdlSnapshotFlightTransform(void);
 void SdlSnapshotFlightChildren(void);
+/* After a step is drawn: the view it showed. In-between frames cut, rather
+   than move the eye, across a change of view. */
+void SdlRecordDrawnFlightView(void);
+/* An in-between frame alpha/256 of the way from the previous step to the
+   one drawn last: what drawing it may write is saved and each object put
+   part of the way back. 0 when Smooth spaceflight is off; otherwise
+   SdlEndInterpolatedFlightFrame puts everything back after the drawing
+   (outside such a frame, it does nothing). */
+int SdlBeginInterpolatedFlightFrame(int alpha);
+void SdlEndInterpolatedFlightFrame(void);
 void SdlCaptureFlightView(void);
 void SdlDeferFlightFrame(int flightLoop);
 void SdlSetViewOverlaySubtitle(short colour, const char *text);
