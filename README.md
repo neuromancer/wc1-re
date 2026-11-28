@@ -142,6 +142,7 @@ remembers your folder and options.
 | --- | --- |
 | `Cmd+Enter` (macOS), `Alt+Enter` (Windows and Linux) | Toggle fullscreen |
 | `Cmd+Q` (macOS) | Quit the game |
+| `Cmd+S` (macOS), `Alt+S` (Windows and Linux) | Save a screenshot as PNG: to the Desktop on macOS, and to *Wing Commander Screenshots* in the Pictures folder elsewhere |
 | `Ctrl+S` / `Ctrl+M` (spaceflight) | Toggle sound effects / music, kept for the next start |
 | `Esc` (spaceflight) | Pause; press any key to resume |
 | `[` / `]` (spaceflight) | Slow the game down / speed it up (the frame rate, 8 to 32 FPS) |

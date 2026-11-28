@@ -1,0 +1,185 @@
+/* Screenshots: the picture as presented goes to a PNG in the screenshots
+ * folder (platform/folders.c), named as ScummVM names its own, and a line in
+ * the game's 8-row font says so for two seconds. The renderers save the
+ * picture before drawing that line, on a copy of the frame, so neither the
+ * game nor any screenshot sees it. */
+#include "wc1.h"
+
+#include "video_internal.h"
+#include "graphics/png.h"
+#include "graphics/screenshot.h"
+#include "platform/folders.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define SDL_PORT_SCREENSHOT_MESSAGE_TICKS 2000
+#define SDL_PORT_SCREENSHOT_LIMIT 100000
+
+#ifdef _WIN32
+#define SDL_PORT_PATH_SEPARATOR "\\"
+#else
+#define SDL_PORT_PATH_SEPARATOR "/"
+#endif
+
+static int g_bScreenshotRequested;
+static char g_szScreenshotMessage[64];
+static Uint32 g_dwScreenshotMessageEnd;
+/* Whether the frame last shown carried the message. */
+static int g_bScreenshotMessageShown;
+static unsigned char g_abScreenshotFrame[SDL_PORT_FRAME_WIDTH *
+                                         SDL_PORT_FRAME_HEIGHT];
+
+void SdlRequestScreenshot(void)
+{
+    g_bScreenshotRequested = 1;
+}
+
+int SdlScreenshotRequested(void)
+{
+    return g_bScreenshotRequested;
+}
+
+static int ScreenshotFileExists(const char *path)
+{
+    SDL_RWops *file;
+
+    file = SDL_RWFromFile(path, "rb");
+    if (file == 0)
+        return 0;
+    SDL_RWclose(file);
+    return 1;
+}
+
+void SdlSaveScreenshot(const unsigned char *pixels, int width, int height,
+                       int bottomUp)
+{
+    char folder[1024];
+    char path[1200];
+    char name[32];
+    int number;
+
+    g_bScreenshotRequested = 0;
+    SdlGetScreenshotFolder(folder, sizeof(folder));
+    /* The first free number, as ScummVM takes it. */
+    for (number = 1; number < SDL_PORT_SCREENSHOT_LIMIT; number++) {
+        SDL_snprintf(name, sizeof(name), "wc1-%05d.png", number);
+        SDL_snprintf(path, sizeof(path), "%s%s%s", folder,
+                     folder[0] != 0 ? SDL_PORT_PATH_SEPARATOR : "", name);
+        if (!ScreenshotFileExists(path))
+            break;
+    }
+    if (number < SDL_PORT_SCREENSHOT_LIMIT &&
+        SdlWritePng(path, pixels, width, height, bottomUp)) {
+        SDL_snprintf(g_szScreenshotMessage, sizeof(g_szScreenshotMessage),
+                     "Saved screenshot '%s'", name);
+        fprintf(stderr, "Saved screenshot %s\n", path);
+    } else {
+        SDL_snprintf(g_szScreenshotMessage, sizeof(g_szScreenshotMessage),
+                     "Could not save screenshot");
+        fprintf(stderr, "Could not save screenshot %s\n", path);
+    }
+    g_dwScreenshotMessageEnd =
+        SDL_GetTicks() + SDL_PORT_SCREENSHOT_MESSAGE_TICKS;
+}
+
+static int ScreenshotMessageUp(void)
+{
+    return g_szScreenshotMessage[0] != 0 &&
+        !SDL_TICKS_PASSED(SDL_GetTicks(), g_dwScreenshotMessageEnd);
+}
+
+/* The palette's lightest entry, or its darkest; each entry is B, G, R and
+   an unused byte. */
+static unsigned char ScreenshotPaletteExtreme(const unsigned char *palette,
+                                              int lightest)
+{
+    int best;
+    int bestLuma;
+    int index;
+    int luma;
+
+    best = 0;
+    bestLuma = lightest ? -1 : 0x7fffffff;
+    for (index = 0; index < 256; index++) {
+        luma = palette[index * 4 + 2] * 2 + palette[index * 4 + 1] * 5 +
+               palette[index * 4];
+        if (lightest ? luma > bestLuma : luma < bestLuma) {
+            best = index;
+            bestLuma = luma;
+        }
+    }
+    return (unsigned char)best;
+}
+
+/* Draws text at (x, y) of the frame in one colour, in a font laid out as
+   FONTS.FNT's: the height, the ink and background colours, the widths, the
+   offsets' low and high bytes, then the bitmaps. */
+static void DrawScreenshotText(unsigned char *frame, const unsigned char *font,
+                               const char *text, int x, int y,
+                               unsigned char colour)
+{
+    const unsigned char *glyph;
+    unsigned char character;
+    unsigned char value;
+    int column;
+    int height;
+    int offset;
+    int row;
+    int width;
+
+    height = font[0] | font[1] << 8;
+    for (; *text != 0; text++) {
+        character = (unsigned char)*text;
+        width = font[4 + character];
+        offset = font[0x104 + character] | font[0x204 + character] << 8;
+        glyph = font + offset;
+        for (row = 0; row < height && offset >= 772; row++) {
+            for (column = 0; column < width; column++) {
+                value = glyph[row * width + column];
+                if (value == 0xff || value == font[3] || x + column < 0 ||
+                    x + column >= SDL_PORT_FRAME_WIDTH || y + row < 0 ||
+                    y + row >= SDL_PORT_FRAME_HEIGHT)
+                    continue;
+                frame[(y + row) * SDL_PORT_FRAME_WIDTH + x + column] = colour;
+            }
+        }
+        x += width;
+    }
+}
+
+const unsigned char *SdlScreenshotFrame(const unsigned char *pixels,
+                                        const unsigned char *palette)
+{
+    const unsigned char *font;
+    const char *character;
+    int height;
+    int width;
+    int x;
+
+    g_bScreenshotMessageShown = ScreenshotMessageUp();
+    /* Font 1, which the game loads early and never lets go. */
+    font = apTextFonts[1];
+    if (!g_bScreenshotMessageShown || font == 0 || pixels == 0 ||
+        palette == 0)
+        return pixels;
+    height = font[0] | font[1] << 8;
+    if (height < 1 || height > 16)
+        return pixels;
+    width = 0;
+    for (character = g_szScreenshotMessage; *character != 0; character++)
+        width += font[4 + (unsigned char)*character];
+    x = (SDL_PORT_FRAME_WIDTH - width) / 2;
+    memcpy(g_abScreenshotFrame, pixels, sizeof(g_abScreenshotFrame));
+    /* Lightest on a shadow in the darkest, to read on any palette. */
+    DrawScreenshotText(g_abScreenshotFrame, font, g_szScreenshotMessage,
+                       x + 1, 3, ScreenshotPaletteExtreme(palette, 0));
+    DrawScreenshotText(g_abScreenshotFrame, font, g_szScreenshotMessage, x, 2,
+                       ScreenshotPaletteExtreme(palette, 1));
+    return g_abScreenshotFrame;
+}
+
+int SdlScreenshotMessageChanged(void)
+{
+    return g_bScreenshotMessageShown != ScreenshotMessageUp();
+}

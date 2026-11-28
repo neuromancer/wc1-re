@@ -464,7 +464,7 @@ MODERN_PLATFORM_LIBS += -framework CoreText -framework CoreGraphics -framework C
 endif
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 MODERN_EXE_SUFFIX := .exe
-MODERN_PLATFORM_LIBS := -limm32
+MODERN_PLATFORM_LIBS := -limm32 -lshell32
 endif
 
 # The SDL2 port builds with the host compiler, in its own tree.
@@ -653,6 +653,9 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/graphics/gl_renderer.c \
 	src/port/graphics/hires_hud.c \
 	src/port/graphics/interpolation.c \
+	src/port/graphics/png.c \
+	src/port/graphics/screenshot.c \
+	src/port/platform/folders.c \
 	src/port/input/joystick.c \
 	src/port/input/keymap.c \
 	src/port/audio/mt32.c \

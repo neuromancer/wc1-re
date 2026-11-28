@@ -1,5 +1,6 @@
 #include "wc1.h"
 
+#include "graphics/screenshot.h"
 #include "graphics/video_internal.h"
 
 static int SdlTranslateVirtualKey(SDL_Keycode key)
@@ -381,6 +382,21 @@ static int SdlIsFullscreenShortcut(const SDL_KeyboardEvent *event)
     return enterPressed && modifierPressed;
 }
 
+/* Cmd+S on macOS and Alt+S elsewhere save a screenshot; Ctrl+S is the
+   game's sound toggle, and Ctrl+Alt is AltGr on Windows. */
+static int SdlIsScreenshotShortcut(const SDL_KeyboardEvent *event)
+{
+    if (event->keysym.sym != SDLK_s ||
+        SdlKeymapBindsKey(event->keysym.scancode, event->keysym.mod))
+        return 0;
+#ifdef __APPLE__
+    return (event->keysym.mod & KMOD_GUI) != 0;
+#else
+    return (event->keysym.mod & KMOD_ALT) != 0 &&
+        (event->keysym.mod & KMOD_CTRL) == 0;
+#endif
+}
+
 static void SdlToggleFullscreen(Uint32 windowId)
 {
     SDL_Window *window;
@@ -579,6 +595,14 @@ static int SdlHandleKeyboardEvent(const SDL_KeyboardEvent *event)
             SdlToggleFullscreen(event->windowID);
         return 0;
     }
+    /* Drawing the last frame again saves it at once, on still screens too. */
+    if (SdlIsScreenshotShortcut(event)) {
+        if (pressed && event->repeat == 0) {
+            SdlRequestScreenshot();
+            SdlWaitForVerticalBlank();
+        }
+        return 0;
+    }
     /* In flight, [ and ] change the frame rate cap by half a frame a second,
        from 8 to 32, like the Kilrathi Saga's Alt+N and Alt+M. */
     if ((event->keysym.scancode == SDL_SCANCODE_LEFTBRACKET ||
@@ -723,6 +747,10 @@ void SdlPumpEvents(void)
 
     SdlServiceOriginFxMusic();
     SdlRepeatMouseKeys();
+    /* The screenshot message goes on time where the game shows no new
+       frame. */
+    if (SdlScreenshotMessageChanged())
+        SdlWaitForVerticalBlank();
     while (SDL_PollEvent(&event)) {
         if (SdlHandleTownsTextInputEvent(&event))
             continue;

@@ -3,8 +3,10 @@
 #include "video_internal.h"
 
 #include "gl_functions.h"
+#include "graphics/screenshot.h"
 
 #include <stddef.h>
+#include <stdlib.h>
 
 /* The enhanced backend keeps the game framebuffer indexed at 320x200 and
    renders only recorded space objects at output resolution.  All OpenGL
@@ -664,28 +666,16 @@ static void DrawRecordedSprites(float outputScale)
     g_gl.Disable(GL_BLEND);
 }
 
-static int RenderGlFrame(const unsigned char *pixels,
-                         const unsigned char *palette, int drawSprites)
+/* Draws the frame in the viewport, its left and bottom in x and y: the
+   game's frame, the recorded sprites and the hi-res HUD layer. */
+static void DrawGlFrame(const unsigned char *pixels,
+                        const unsigned char *palette, int drawSprites,
+                        int drawableWidth, int drawableHeight,
+                        const SDL_Rect *viewport)
 {
     const unsigned char *hiResLayer;
     int hiResLayerChanged;
-    int drawableWidth;
-    int drawableHeight;
-    int viewportLeft;
-    int viewportBottom;
-    int viewportWidth;
-    int viewportHeight;
 
-    if (g_renderer.window == 0 || g_renderer.context == 0)
-        return 0;
-    if (SDL_GL_MakeCurrent(g_renderer.window, g_renderer.context) != 0)
-        return 0;
-    SDL_GL_GetDrawableSize(g_renderer.window, &drawableWidth, &drawableHeight);
-    if (drawableWidth < 1 || drawableHeight < 1)
-        return 0;
-    SdlCalculateOutputViewport(drawableWidth, drawableHeight, &viewportLeft,
-                                  &viewportBottom, &viewportWidth,
-                                  &viewportHeight);
     g_gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
     UploadTexture(GL_RENDERER_FRAME_UNIT, GL_R8, GL_RED, SDL_PORT_FRAME_WIDTH,
                   SDL_PORT_FRAME_HEIGHT, pixels);
@@ -697,15 +687,56 @@ static int RenderGlFrame(const unsigned char *pixels,
     g_gl.Viewport(0, 0, drawableWidth, drawableHeight);
     g_gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     g_gl.Clear(GL_COLOR_BUFFER_BIT);
-    g_gl.Viewport(viewportLeft, viewportBottom, viewportWidth,
-                  viewportHeight);
+    g_gl.Viewport(viewport->x, viewport->y, viewport->w, viewport->h);
     g_gl.BindVertexArray(g_renderer.vertexArray);
     DrawBaseFrame();
     if (drawSprites)
-        DrawRecordedSprites((float)viewportWidth / SDL_PORT_FRAME_WIDTH);
+        DrawRecordedSprites((float)viewport->w / SDL_PORT_FRAME_WIDTH);
     hiResLayer = SdlTakeHiResHudLayer(&hiResLayerChanged);
     if (hiResLayer != 0)
         DrawHiResLayer(hiResLayer, hiResLayerChanged);
+}
+
+/* Saves the picture drawn in the viewport, which OpenGL reads bottom row
+   first. */
+static void SaveGlScreenshot(const SDL_Rect *viewport)
+{
+    unsigned char *pixels;
+
+    pixels = malloc((size_t)viewport->w * viewport->h * 3);
+    if (pixels != 0) {
+        g_gl.PixelStorei(GL_PACK_ALIGNMENT, 1);
+        g_gl.ReadPixels(viewport->x, viewport->y, viewport->w, viewport->h,
+                        GL_RGB, GL_UNSIGNED_BYTE, pixels);
+    }
+    SdlSaveScreenshot(pixels, viewport->w, viewport->h, 1);
+    free(pixels);
+}
+
+static int RenderGlFrame(const unsigned char *pixels,
+                         const unsigned char *palette, int drawSprites)
+{
+    SDL_Rect viewport;
+    int drawableWidth;
+    int drawableHeight;
+
+    if (g_renderer.window == 0 || g_renderer.context == 0)
+        return 0;
+    if (SDL_GL_MakeCurrent(g_renderer.window, g_renderer.context) != 0)
+        return 0;
+    SDL_GL_GetDrawableSize(g_renderer.window, &drawableWidth, &drawableHeight);
+    if (drawableWidth < 1 || drawableHeight < 1)
+        return 0;
+    SdlCalculateOutputViewport(drawableWidth, drawableHeight, &viewport.x,
+                               &viewport.y, &viewport.w, &viewport.h);
+    /* A screenshot is the picture without its own message. */
+    if (SdlScreenshotRequested()) {
+        DrawGlFrame(pixels, palette, drawSprites, drawableWidth,
+                    drawableHeight, &viewport);
+        SaveGlScreenshot(&viewport);
+    }
+    DrawGlFrame(SdlScreenshotFrame(pixels, palette), palette, drawSprites,
+                drawableWidth, drawableHeight, &viewport);
     SDL_GL_SwapWindow(g_renderer.window);
     return 1;
 }

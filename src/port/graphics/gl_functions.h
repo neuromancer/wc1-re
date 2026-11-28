@@ -53,6 +53,8 @@ extern "C" {
     F(GetUniformLocation, GLint, (GLuint program, const GLchar *name)) \
     F(LinkProgram, void, (GLuint program)) \
     F(PixelStorei, void, (GLenum name, GLint value)) \
+    F(ReadPixels, void, (GLint x, GLint y, GLsizei width, GLsizei height, \
+                         GLenum format, GLenum type, void *pixels)) \
     F(ShaderSource, void, (GLuint shader, GLsizei count, \
                            const GLchar *const *source, const GLint *length)) \
     F(TexImage2D, void, (GLenum target, GLint level, GLint internalFormat, \

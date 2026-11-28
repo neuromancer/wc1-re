@@ -1,6 +1,9 @@
 #include "wc1.h"
 
 #include "video_internal.h"
+#include "graphics/screenshot.h"
+
+#include <stdlib.h>
 
 static SDL_Renderer *g_pSdlRenderer;
 static unsigned int g_dwSdlStaticNoiseSeed = 0x1f123bb5U;
@@ -121,14 +124,62 @@ void SdlShutdownVideo(void)
 }
 
 static const unsigned char *g_pSdlPresentedPalette;
+/* The indexed backend's last frame, before EGA dithering, to draw again. */
+static unsigned char g_abSdlLastFrame[SDL_PORT_FRAME_WIDTH *
+                                      SDL_PORT_FRAME_HEIGHT];
+
+/* Draws the frame in dest through the palette. */
+static int SdlDrawIndexedFrame(const unsigned char *pixels,
+                               const unsigned char *palette,
+                               const SDL_Rect *dest)
+{
+    int pixel;
+
+    pixel = 0;
+    while (pixel < SDL_PORT_FRAME_WIDTH * SDL_PORT_FRAME_HEIGHT) {
+        int paletteOffset;
+        unsigned char colour;
+
+        colour = pixels[pixel];
+        paletteOffset = colour * 4;
+        g_adwSdlFramePixels[pixel] =
+            0xff000000U |
+            (Uint32)palette[paletteOffset + 2] << 16 |
+            (Uint32)palette[paletteOffset + 1] << 8 |
+            palette[paletteOffset];
+        pixel++;
+    }
+    return SDL_UpdateTexture(g_pSdlFrameTexture, 0, g_adwSdlFramePixels,
+                             SDL_PORT_FRAME_WIDTH * (int)sizeof(Uint32)) == 0 &&
+        SDL_RenderClear(g_pSdlRenderer) == 0 &&
+        SDL_RenderCopy(g_pSdlRenderer, g_pSdlFrameTexture, 0, dest) == 0;
+}
+
+/* Saves the picture drawn in dest. */
+static void SdlSaveIndexedScreenshot(const SDL_Rect *dest)
+{
+    unsigned char *pixels;
+
+    pixels = malloc((size_t)dest->w * dest->h * 3);
+    if (pixels != 0 &&
+        SDL_RenderReadPixels(g_pSdlRenderer, dest, SDL_PIXELFORMAT_RGB24,
+                             pixels, dest->w * 3) != 0) {
+        free(pixels);
+        pixels = 0;
+    }
+    SdlSaveScreenshot(pixels, dest->w, dest->h, 0);
+    free(pixels);
+}
 
 int SdlPresentIndexedFrame(const unsigned char *pixels,
                               const unsigned char *palette)
 {
-    g_pSdlPresentedPalette = palette;
+    const unsigned char *frame;
     SDL_Rect dest;
     int pixel;
 
+    g_pSdlPresentedPalette = palette;
+    frame = pixels;
     if (g_bEgaDitherEnabled && pixels != 0) {
         for (pixel = 0;
              pixel < SDL_PORT_FRAME_WIDTH * SDL_PORT_FRAME_HEIGHT;
@@ -148,27 +199,16 @@ int SdlPresentIndexedFrame(const unsigned char *pixels,
     if (g_pSdlRenderer == 0 || g_pSdlFrameTexture == 0 || pixels == 0 ||
         palette == 0 || !SdlComputeFrameDestRect(&dest))
         return 0;
-    pixel = 0;
-    while (pixel < SDL_PORT_FRAME_WIDTH * SDL_PORT_FRAME_HEIGHT) {
-        int paletteOffset;
-        unsigned char colour;
-
-        colour = pixels[pixel];
-        paletteOffset = colour * 4;
-        g_adwSdlFramePixels[pixel] =
-            0xff000000U |
-            (Uint32)palette[paletteOffset + 2] << 16 |
-            (Uint32)palette[paletteOffset + 1] << 8 |
-            palette[paletteOffset];
-        pixel++;
+    if (frame != g_abSdlLastFrame)
+        memcpy(g_abSdlLastFrame, frame, sizeof(g_abSdlLastFrame));
+    /* A screenshot is the picture without its own message. */
+    if (SdlScreenshotRequested()) {
+        if (!SdlDrawIndexedFrame(pixels, palette, &dest))
+            return 0;
+        SdlSaveIndexedScreenshot(&dest);
     }
-    if (SDL_UpdateTexture(g_pSdlFrameTexture, 0, g_adwSdlFramePixels,
-                          SDL_PORT_FRAME_WIDTH *
-                              (int)sizeof(Uint32)) != 0)
-        return 0;
-    if (SDL_RenderClear(g_pSdlRenderer) != 0)
-        return 0;
-    if (SDL_RenderCopy(g_pSdlRenderer, g_pSdlFrameTexture, 0, &dest) != 0)
+    if (!SdlDrawIndexedFrame(SdlScreenshotFrame(pixels, palette), palette,
+                             &dest))
         return 0;
     SDL_RenderPresent(g_pSdlRenderer);
     return 1;
@@ -195,6 +235,12 @@ void SdlWaitForVerticalBlank(void)
         SDL_Delay(1);
         return;
     }
+    /* A screenshot, or its message coming or going, needs the frame drawn
+       again; otherwise the texture holds it as it was. */
+    if ((SdlScreenshotRequested() || SdlScreenshotMessageChanged()) &&
+        g_pSdlPresentedPalette != 0 &&
+        SdlPresentIndexedFrame(g_abSdlLastFrame, g_pSdlPresentedPalette))
+        return;
     if (!SdlComputeFrameDestRect(&dest)) {
         SDL_Delay(1);
         return;

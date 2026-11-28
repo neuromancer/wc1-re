@@ -33,6 +33,9 @@ The SDL2 release packages may include these components:
 - TinySoundFont, under the MIT license:
   https://github.com/schellingb/TinySoundFont
   See TINYSOUNDFONT-LICENSE.txt for its license notice.
+- stb_image_write by Sean Barrett, under the MIT license or in the public
+  domain: https://github.com/nothings/stb
+  See STB-LICENSE.txt. It writes the screenshots.
 - GeneralUser GS 2.0.3 by S. Christian Collins, under its included license:
   https://www.schristiancollins.com/generaluser.php
   See GENERALUSER-GS-LICENSE.txt. This General MIDI bank supplies SWC's host

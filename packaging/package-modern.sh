@@ -58,6 +58,7 @@ cp third_party/munt/COPYING.LESSER.txt "$stage_dir/MUNT-LICENSE.txt"
 cp packaging/NFD-LICENSE.txt "$stage_dir/NFD-LICENSE.txt"
 cp third_party/anonymouspro/OFL.txt "$stage_dir/SWC-HUD-FONT-OFL.txt"
 cp third_party/tinysoundfont/LICENSE "$stage_dir/TINYSOUNDFONT-LICENSE.txt"
+cp third_party/stb/LICENSE "$stage_dir/STB-LICENSE.txt"
 cp third_party/generaluser/LICENSE.txt "$stage_dir/GENERALUSER-GS-LICENSE.txt"
 cp third_party/generaluser/GeneralUser-GS.sf2 "$stage_dir/swc-music.sf2"
 
