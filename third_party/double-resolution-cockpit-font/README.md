@@ -3,10 +3,13 @@
 Font by Trov, distributed under CC BY 4.0
 ([LICENSE.txt](LICENSE.txt), https://creativecommons.org/licenses/by/4.0/).
 Contributed in [issue #29](https://github.com/neuromancer/wc1-re/issues/29)
-on 2026-11-25 as `wc_2x_cockpit_font.zip` (SHA-256
-`84b6fc507a15f222a4f388bde6a4b1c00dfa07bd9ed85b224c7b9dac85c24a20`), whose
+on 2026-11-25 as `wc_2x_cockpit_font.zip`, last revised the same day with
+reworked h, i and j (SHA-256
+`e4e2bd07bfcada72bf83006800dbe36c467bb5a5d381f5d88af13db42097ae7e`). Its
 `02_2x` is kept unmodified here as `cockpit-font-2x.bin` (SHA-256
-`ca7f83cbd2af365bef65be15899e1928591df1346d27ca0b6ef492234306ed6a`).
+`481aa87d358cbf493648993fbd27573fdfbe2e2763c104ffc4d2d45074c3443f`). The
+archive's German, Spanish and French variants (`02_de_2x`, `02_es_2x`,
+`02_fr_2x`) are not used yet.
 
 It redraws FONTS.FNT's section 2, the 6-row cockpit font, at twice its size,
 in the layout the game's decompressed fonts use: a 12-row height, ink colour
