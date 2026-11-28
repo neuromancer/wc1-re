@@ -53,7 +53,8 @@ enum SdlLauncherExplicitOption {
     SDL_LAUNCHER_EXPLICIT_HIRES_HUD = 1 << 15,
     SDL_LAUNCHER_EXPLICIT_INTERPOLATION = 1 << 16,
     SDL_LAUNCHER_EXPLICIT_SOUND = 1 << 17,
-    SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS = 1 << 18
+    SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS = 1 << 18,
+    SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING = 1 << 19
 };
 
 /* Spaceflight's frame rate, which the game's speed follows, in half frames a
@@ -117,6 +118,8 @@ typedef struct SdlLauncherOptions {
     /* Percent of travel, 0 to SDL_JOYSTICK_DEAD_ZONE_MAXIMUM; the original's
      * is SDL_JOYSTICK_DEAD_ZONE_ORIGINAL. */
     int joystickDeadZone;
+    /* A stick turns at the mouse's usual top speed, not 9/8 of the ship's. */
+    int joystickMouseTurning;
     int musicDevice;
     int soundDevice;
     int flightFpsHalves; /* SdlLauncherFlightFps */

@@ -300,6 +300,10 @@ msgctxt "LauncherWindow"
 msgid "Rumble"
 msgstr "Vibración"
 
+msgctxt "LauncherWindow"
+msgid "Mouse turning speed"
+msgstr "Velocidad de giro del ratón"
+
 #: src/port/launcher/launcher.slint:321
 msgctxt "LauncherWindow"
 msgid "Mouse/arrows: steer · Right-drag: roll/throttle"

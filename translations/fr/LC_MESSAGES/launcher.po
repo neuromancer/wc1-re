@@ -252,6 +252,10 @@ msgid "Rumble"
 msgstr "Vibrations"
 
 msgctxt "LauncherWindow"
+msgid "Mouse turning speed"
+msgstr "Vitesse de virage de la souris"
+
+msgctxt "LauncherWindow"
 msgid "Mouse/arrows: steer · Right-drag: roll/throttle"
 msgstr "Souris/flèches : direction · Glisser avec bouton droit : roulis/gaz"
 

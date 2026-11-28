@@ -134,6 +134,9 @@ static int SdlParsePortArguments(int *argumentCount, char **arguments,
         } else if (strcmp(argument, "--joystick-rumble") == 0) {
             options->joystickRumble = 1;
             options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_RUMBLE;
+        } else if (strcmp(argument, "--joystick-mouse-turning") == 0) {
+            options->joystickMouseTurning = 1;
+            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING;
         } else if (strncmp(argument, "--joystick-mode=", 16) == 0) {
             options->joystickMode = SdlFindLauncherChoice(
                 argument + 16, g_apszSdlLauncherJoystickModes,
@@ -371,6 +374,7 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
      * be turned off before the video and input systems are initialized. */
     if (options->joystickRumble)
         SdlEnableJoystickRumble();
+    SdlSetJoystickMouseTurning(options->joystickMouseTurning);
     if (options->egaDither && !options->swcDemo)
         SdlEnableEgaDither();
     SdlSetHiResHudFonts(options->hiResHudFonts && !options->swcDemo);

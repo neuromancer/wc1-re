@@ -36,6 +36,10 @@ void SdlRestoreJoystickCalibration(unsigned short minimumX, unsigned short minim
                                    unsigned short maximumX, unsigned short maximumY,
                                    short horizontalRange, short verticalRange);
 void SdlShapeJoystickDeadZone(struct InputDeviceSample *sample);
+/* The launcher's "Mouse turning speed": a stick's pitch and yaw steps,
+   -9 to 9, scaled to the mouse's usual top step; unchanged when it is off. */
+void SdlSetJoystickMouseTurning(int enabled);
+short SdlScaleJoystickTurn(short step);
 int SdlJoystickHasEnhancedControls(void);
 void SdlSetJoystickRetryMode(int enabled);
 int SdlReadSwcJoystickFlightSample(struct InputDeviceSample *sample);

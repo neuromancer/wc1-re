@@ -1156,6 +1156,11 @@ unsigned int player_input(void)
                         stLastPolledFlightInput.x;
                     stRotationInput.x =
                         -stLastPolledFlightInput.y;
+#ifdef SDL_PORT
+                    /* The launcher's "Mouse turning speed". */
+                    stRotationInput.y = SdlScaleJoystickTurn(stRotationInput.y);
+                    stRotationInput.x = SdlScaleJoystickTurn(stRotationInput.x);
+#endif
                 }
             }
             if (asInputButton2DoubleClick[

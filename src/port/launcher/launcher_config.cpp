@@ -50,6 +50,8 @@ constexpr IntegerSetting integerSettings[] = {
      SDL_LAUNCHER_EXPLICIT_JOYSTICK_AXES, SDL_LAUNCHER_AXES_RUDDER_ROLL},
     {"joystick_dead_zone", &SdlLauncherOptions::joystickDeadZone,
      SDL_LAUNCHER_EXPLICIT_JOYSTICK_DEAD_ZONE, SDL_JOYSTICK_DEAD_ZONE_MAXIMUM},
+    {"joystick_mouse_turning", &SdlLauncherOptions::joystickMouseTurning,
+     SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING, 1},
     {"music_device", &SdlLauncherOptions::musicDevice,
      SDL_LAUNCHER_EXPLICIT_MUSIC, SDL_LAUNCHER_MUSIC_MT32},
     {"sound_device", &SdlLauncherOptions::soundDevice,

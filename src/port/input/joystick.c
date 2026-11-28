@@ -72,6 +72,7 @@ static int g_bSdlSteamDeckPreset;
 static int g_nSdlJoystickSource;
 static SdlJoystickAxesMode g_eSdlJoystickAxesMode;
 static int g_nSdlJoystickDeadZone = SDL_JOYSTICK_DEAD_ZONE_ORIGINAL;
+static int g_bSdlJoystickMouseTurning;
 
 /* The Custom mode's bindings: a flight key's action, a special function or
  * an axis function for each control of pad_bindings.h. */
@@ -145,6 +146,11 @@ int SdlSetJoystickDeadZone(int percent)
         return 0;
     g_nSdlJoystickDeadZone = percent;
     return 1;
+}
+
+void SdlSetJoystickMouseTurning(int enabled)
+{
+    g_bSdlJoystickMouseTurning = enabled != 0;
 }
 
 /* LoadJoystickCalibrationFile's dead zone arguments. */
@@ -1223,6 +1229,20 @@ static int SdlClampTurn(int turn)
     return turn < -9 ? -9 : turn > 9 ? 9 : turn;
 }
 
+/* A full push turns at the mouse's usual top step, its threshold tables'
+   last band before the view's edge, instead of 9; rounding keeps a small
+   push turning. */
+#define SDL_JOYSTICK_MOUSE_TURN_STEP 5
+
+short SdlScaleJoystickTurn(short step)
+{
+    int sign = step < 0 ? -1 : 1;
+
+    if (!g_bSdlJoystickMouseTurning)
+        return step;
+    return (short)(sign * ((sign * step * SDL_JOYSTICK_MOUSE_TURN_STEP + 4) / 9));
+}
+
 /* The Custom mode's axes, summed per function; roll-and-speed turns yaw
  * into roll and pitch into speed. throttle stays -1 without a throttle. */
 static void SdlAddPadAxes(SdlJoystickDevice *device, int stickX, int stickY,
@@ -1277,6 +1297,8 @@ static void SdlApplyPadFlightControls(SdlJoystickDevice *device)
     for (axis = 0; axis < 3; axis++) {
         int turn = SdlClampTurn(turns[axis]);
 
+        if (axis != SDL_PAD_ROLL)
+            turn = SdlScaleJoystickTurn((short)turn);
         if (turn != 0 || g_anSdlPadTurns[axis] != 0) {
             if (axis == SDL_PAD_PITCH)
                 stRotationInput.x = turn;
@@ -1403,8 +1425,8 @@ void SdlApplyJoystickFlightControls(void)
         } else if (g_bSdlTwoAxisModifierActive) {
             g_bSdlTwoAxisModifierActive = 0;
             stRotationInput.z = 0;
-            stRotationInput.y = sample->x;
-            stRotationInput.x = -sample->y;
+            stRotationInput.y = SdlScaleJoystickTurn(sample->x);
+            stRotationInput.x = SdlScaleJoystickTurn((short)-sample->y);
         }
         return;
     }
@@ -1423,13 +1445,13 @@ void SdlApplyJoystickFlightControls(void)
         break;
     case SDL_PORT_JOYSTICK_AXES_TWIN_STICK_YAW:
         stRotationInput.z = sample->x;
-        stRotationInput.y = first;
+        stRotationInput.y = SdlScaleJoystickTurn(first);
         if (axisCount > 1)
             accelerate(-(second / 2));
         break;
     case SDL_PORT_JOYSTICK_AXES_HOTAS_YAW:
         stRotationInput.z = sample->x;
-        stRotationInput.y = first;
+        stRotationInput.y = SdlScaleJoystickTurn(first);
         if (axisCount > 1)
             SdlApplyLinearThrottle(secondRaw);
         break;
@@ -1447,7 +1469,7 @@ void SdlApplyJoystickFlightControls(void)
         break;
     case SDL_PORT_JOYSTICK_AXES_RUDDER_YAW:
         stRotationInput.z = sample->x;
-        stRotationInput.y = first;
+        stRotationInput.y = SdlScaleJoystickTurn(first);
         break;
     case SDL_PORT_JOYSTICK_AXES_RUDDER_ROLL:
         stRotationInput.z = first;
@@ -1531,12 +1553,12 @@ int SdlLiveJoystickSteering(short *pitch, short *yaw)
     if (mode == SDL_PORT_JOYSTICK_CUSTOM) {
         /* An axis steers while off centre and once more as it returns. */
         SdlAddPadAxes(device, x, y, turns, &speed, &throttle);
-        turn = SdlClampTurn(turns[SDL_PAD_PITCH]);
+        turn = SdlScaleJoystickTurn((short)SdlClampTurn(turns[SDL_PAD_PITCH]));
         if (turn != 0 || g_anSdlPadTurns[SDL_PAD_PITCH] != 0) {
             *pitch = (short)turn;
             steered = 1;
         }
-        turn = SdlClampTurn(turns[SDL_PAD_YAW]);
+        turn = SdlScaleJoystickTurn((short)SdlClampTurn(turns[SDL_PAD_YAW]));
         if (turn != 0 || g_anSdlPadTurns[SDL_PAD_YAW] != 0) {
             *yaw = (short)turn;
             steered = 1;
@@ -1557,8 +1579,8 @@ int SdlLiveJoystickSteering(short *pitch, short *yaw)
             stPreviousFlightInput.y != 0 ||
             (mode == SDL_PORT_JOYSTICK_FOUR_BUTTON_TWO_AXIS &&
              g_bSdlTwoAxisModifierActive)) {
-            *yaw = x;
-            *pitch = (short)-y;
+            *yaw = SdlScaleJoystickTurn(x);
+            *pitch = SdlScaleJoystickTurn((short)-y);
             steered = 1;
         }
         /* A rudder or a second stick's yaw replaces the stick's. */
@@ -1567,7 +1589,7 @@ int SdlLiveJoystickSteering(short *pitch, short *yaw)
              g_eSdlJoystickAxesMode == SDL_PORT_JOYSTICK_AXES_HOTAS_YAW ||
              g_eSdlJoystickAxesMode == SDL_PORT_JOYSTICK_AXES_RUDDER_YAW) &&
             SdlReadExtraJoystickAxes(&firstRaw, &secondRaw) != 0) {
-            *yaw = SdlNormalizeFlightAxis(firstRaw);
+            *yaw = SdlScaleJoystickTurn(SdlNormalizeFlightAxis(firstRaw));
             steered = 1;
         }
     }

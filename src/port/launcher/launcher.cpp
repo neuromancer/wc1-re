@@ -1176,6 +1176,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     window->set_cockpitless_view(options->cockpitlessView != 0);
     window->set_cheat_mode(options->cheatMode != 0);
     window->set_joystick_rumble(options->joystickRumble != 0);
+    window->set_joystick_mouse_turning(options->joystickMouseTurning != 0);
     window->set_joystick_mode_index(options->joystickMode);
     window->set_joystick_source_index(options->joystickSource);
     window->set_joystick_axes_index(options->joystickAxes);
@@ -1346,6 +1347,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     options->cockpitlessView = window->get_cockpitless_view();
     options->cheatMode = window->get_cheat_mode();
     options->joystickRumble = window->get_joystick_rumble();
+    options->joystickMouseTurning = window->get_joystick_mouse_turning();
     options->joystickMode = std::max(0, window->get_joystick_mode_index());
     options->joystickSource = std::clamp(window->get_joystick_source_index(),
         static_cast<int>(SDL_PAD_SOURCE_AUTO), static_cast<int>(SDL_PAD_SOURCE_JOYSTICK));

@@ -89,6 +89,7 @@ export component LauncherWindow inherits Window {
         ? [@tr("Normal (20 FPS)"), @tr("Slow (16 FPS)"), @tr("Custom ({} FPS)", root.custom-flight-fps)]
         : [@tr("Normal (20 FPS)"), @tr("Slow (16 FPS)")];
     in-out property <bool> joystick-rumble;
+    in-out property <bool> joystick-mouse-turning;
     in-out property <int> joystick-mode-index;
     in-out property <int> joystick-source-index;
     in-out property <int> joystick-axes-index;
@@ -646,6 +647,13 @@ export component LauncherWindow inherits Window {
                             CheckBox {
                                 text: @tr("Rumble");
                                 checked <=> root.joystick-rumble;
+                            }
+
+                            // A full push turns as fast as the mouse
+                            // usually does, not 9/8 of the ship's rate.
+                            CheckBox {
+                                text: @tr("Mouse turning speed");
+                                checked <=> root.joystick-mouse-turning;
                             }
 
                             Button {

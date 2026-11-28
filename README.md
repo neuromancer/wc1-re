@@ -123,7 +123,9 @@ The launcher's **Joystick** and **Keyboard and mouse** tabs show every binding
 and change them. In the **Custom** control mode, any gamepad or flight stick
 input can take any flight action. The **Steam Deck** mode follows the layout
 from [#32](https://github.com/neuromancer/wc1-re/issues/32), with the rear
-buttons mirroring the D-pad.
+buttons mirroring the D-pad. **Mouse turning speed** makes a stick turn no
+faster than the mouse usually does, instead of a little above the ship's
+rated speed at full push.
 
 As in the original, a mission ends only by landing on the *Tiger's Claw*,
 ejecting, or dying; quit from the barracks menu.
@@ -141,6 +143,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--flight-fps=N` | Spaceflight frame rate, 8 to 32 |
 | `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, double-resolution HUD text, Smooth spaceflight |
 | `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck` | Joystick layout |
+| `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 
 ## Build from source
 
