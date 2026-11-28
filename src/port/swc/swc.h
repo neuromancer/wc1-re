@@ -195,8 +195,9 @@ typedef struct SwcOptions {
 extern SwcOptions swcOptions;
 void SdlLoadSwcOptions(const char *resourceFork);
 void SdlFreeSwcOptions(void);
-/* Draws a recent toggle notice; callers use it just before presenting. */
-void SdlDrawSwcOptionNotice(SDL_Renderer *renderer);
+/* Presents what the renderer drew with a recent toggle or screenshot notice
+   over it, saving it first when a screenshot is asked for. */
+void SdlPresentSwcFrame(SDL_Renderer *renderer);
 
 int SwcMovieOpen(const char *path, SwcMovie *movie);
 void SwcMovieClose(SwcMovie *movie);

@@ -452,6 +452,13 @@ int SdlHandleSwcEvent(SDL_Window *window, SDL_Event *event, int flight)
                 SdlToggleFullscreen(SDL_GetWindowID(window));
             return 1;
         }
+        /* Every SWC screen draws again within a frame and saves it then
+           (SdlPresentSwcFrame). */
+        if (SdlIsScreenshotShortcut(&event->key)) {
+            if (event->type == SDL_KEYDOWN && !event->key.repeat)
+                SdlRequestScreenshot();
+            return 1;
+        }
         /* Rebound option keys apply on every SWC screen. */
         if (SdlSwcKeymapTranslateOptionKey(&event->key) < 0)
             return 1;

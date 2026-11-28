@@ -2,6 +2,7 @@
  * Sound Manager playback. The recovered LMov codec lives in src/port/swc/movie.c. */
 #include "wc1sdl.h"
 #include "swc.h"
+#include "graphics/screenshot.h"
 
 #include <string.h>
 
@@ -133,13 +134,13 @@ int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
             redraw = 1;
             changed = 0;
         }
-        if (redraw) {
+        /* A still frame is drawn again for a screenshot. */
+        if (redraw || SdlScreenshotRequested()) {
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             if (SDL_RenderClear(renderer) != 0 ||
                 SDL_RenderCopy(renderer, texture, NULL, NULL) != 0)
                 goto done;
-            SdlDrawSwcOptionNotice(renderer);
-            SDL_RenderPresent(renderer);
+            SdlPresentSwcFrame(renderer);
             redraw = 0;
         }
         if (elapsed >= duration && !SdlSwcPcmPlaying() &&
@@ -166,7 +167,7 @@ done:
             SDL_RenderCopy(renderer, texture, NULL, NULL) != 0)
             result = SWC_MOVIE_ERROR;
         else
-            SDL_RenderPresent(renderer);
+            SdlPresentSwcFrame(renderer);
     }
     SDL_strlcpy(failure, SDL_GetError(), sizeof(failure));
     if (movie.damagedFrames != 0)

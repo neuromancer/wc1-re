@@ -472,8 +472,7 @@ static int SwcPresentRoom(SwcCarrier *carrier, int brightness)
         (SDL_SetTextureAlphaMod(carrier->dimPicture, 255 - brightness) != 0 ||
          SDL_RenderCopy(carrier->renderer, carrier->dimPicture, NULL, NULL) != 0))
         return -1;
-    SdlDrawSwcOptionNotice(carrier->renderer);
-    SDL_RenderPresent(carrier->renderer);
+    SdlPresentSwcFrame(carrier->renderer);
     carrier->pictureVisible = brightness != 0;
     return 0;
 }
@@ -610,8 +609,7 @@ int SdlShowSwcSplash(SDL_Window *window, SDL_Renderer *renderer, const char *res
         if (SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) != 0 ||
             SDL_RenderClear(renderer) != 0 || SDL_RenderCopy(renderer, texture, NULL, NULL) != 0)
             goto done;
-        SdlDrawSwcOptionNotice(renderer);
-        SDL_RenderPresent(renderer);
+        SdlPresentSwcFrame(renderer);
         if (elapsed >= 25 * frequency &&
             carrier.armedKey == SDL_SCANCODE_UNKNOWN && !carrier.mouseDown) {
             result = SWC_MOVIE_FINISHED;
@@ -796,8 +794,7 @@ int SdlPlaySwcIntroSpeech(SDL_Window *window, SDL_Renderer *renderer,
                 SwcDrawRoomArt(&carrier, packId, "TKHD", 13, mouth + 1, 0, 10);
             if (carrier.drawResult != 0)
                 goto done;
-            SdlDrawSwcOptionNotice(renderer);
-            SDL_RenderPresent(renderer);
+            SdlPresentSwcFrame(renderer);
             if (elapsed >= duration && !SdlSwcPcmPlaying() &&
                 carrier.armedKey == SDL_SCANCODE_UNKNOWN && !carrier.mouseDown)
                 break;
@@ -1834,8 +1831,7 @@ int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
                     (320 - SdlSwcTextWidth(&carrier.roomFont, "Meanwhile...")) / 2,
                     120, colors[4], "Meanwhile...") != 0)
                 goto done;
-            SdlDrawSwcOptionNotice(renderer);
-            SDL_RenderPresent(renderer);
+            SdlPresentSwcFrame(renderer);
             if (elapsed >= 2000 && carrier.armedKey == SDL_SCANCODE_UNKNOWN && !carrier.mouseDown)
                 break;
             SDL_Delay(20);
@@ -2080,8 +2076,7 @@ int SdlShowSwcEnding(SDL_Window *window, SDL_Renderer *renderer,
                 160 - SdlSwcTextWidth(&carrier.roomFont, title) / 2,
                 110, ink, title) != 0))
             break;
-        SdlDrawSwcOptionNotice(renderer);
-        SDL_RenderPresent(renderer);
+        SdlPresentSwcFrame(renderer);
         if (ticks < 127)
             ticks++;
     }
@@ -2234,8 +2229,7 @@ int SdlShowSwcCredits(SDL_Window *window, SDL_Renderer *renderer,
         }
         if (carrier.drawResult != 0)
             goto done;
-        SdlDrawSwcOptionNotice(renderer);
-        SDL_RenderPresent(renderer);
+        SdlPresentSwcFrame(renderer);
     }
 done:
     SDL_strlcpy(failure, SDL_GetError(), sizeof(failure));
@@ -2665,7 +2659,7 @@ static int SwcManageBunk(SwcCarrier *carrier, int slot)
         }
         if (error[0] && SdlDrawSwcRoomSubtitle(renderer, &carrier->roomFont, error) != 0)
             return SWC_MOVIE_ERROR;
-        SDL_RenderPresent(renderer);
+        SdlPresentSwcFrame(renderer);
         SDL_Delay(16);
     }
 }

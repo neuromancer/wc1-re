@@ -1,8 +1,10 @@
 /* The SWC demo's Options menu (CODE_01 DoOptionsMenu +0x2b30): music,
  * sound, text messages and Volume Controls, on Cmd (Ctrl) shortcuts. The
- * settings are kept with WC1's. */
+ * settings are kept with WC1's. Every frame is presented here, under the
+ * host's notices, and saved first when a screenshot is asked for. */
 #include "wc1.h"
 #include "swc.h"
+#include "graphics/screenshot.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -140,9 +142,9 @@ static void SwcShowOptionNotice(const char *text)
     swcOptionNoticeEnd = SDL_GetTicks() + 2000;
 }
 
-/* Host confirmation in place of the Mac menu item's changed label. It is
- * best effort: a missing font leaves the frame unchanged. */
-void SdlDrawSwcOptionNotice(SDL_Renderer *renderer)
+/* Host confirmation in place of the Mac menu item's changed label, or of a
+ * screenshot. It is best effort: a missing font leaves the frame unchanged. */
+static void SwcDrawOptionNotice(SDL_Renderer *renderer)
 {
     static const SDL_Color ink = {255, 255, 255, 255};
     SDL_BlendMode blend;
@@ -168,6 +170,14 @@ void SdlDrawSwcOptionNotice(SDL_Renderer *renderer)
     SDL_RenderFillRect(renderer, &box);
     SdlDrawSwcProportionalText(renderer, &swcNoticeFont, 8, 16, ink, swcOptionNotice);
     SDL_SetRenderDrawBlendMode(renderer, blend);
+}
+
+void SdlPresentSwcFrame(SDL_Renderer *renderer)
+{
+    if (SdlScreenshotRequested())
+        SwcShowOptionNotice(SdlSaveRendererScreenshot(renderer, NULL));
+    SwcDrawOptionNotice(renderer);
+    SDL_RenderPresent(renderer);
 }
 
 /* A QuickDraw-style rounded rectangle outline with small corners. */
@@ -440,7 +450,7 @@ static void SwcRunVolumeControls(SDL_Window *window)
         }
         if (SwcDrawVolumeControls(&dialog) != 0)
             break;
-        SDL_RenderPresent(dialog.renderer);
+        SdlPresentSwcFrame(dialog.renderer);
         SDL_Delay(16);
     }
     if (!accepted) {

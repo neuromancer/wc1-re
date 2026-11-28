@@ -1348,7 +1348,7 @@ static int SwcConfirmMissionRetry(SDL_Window *window, SDL_Renderer *renderer,
                 160 - SdlSwcTextWidth(&swcPauseFont, prompt) / 2, 120,
                 colors[0x81], prompt) != 0)
             break;
-        SDL_RenderPresent(renderer);
+        SdlPresentSwcFrame(renderer);
         if (!SDL_WaitEventTimeout(&event, 16) || SdlHandleSwcEvent(window, &event, 0))
             continue;
         if (event.type == SDL_QUIT) {
@@ -1436,8 +1436,7 @@ int SdlSwcVisitCinema(int view, int obj, short frames)
                 result = -1;
                 goto done;
             }
-            SdlDrawSwcOptionNotice(swcCinemaRenderer);
-            SDL_RenderPresent(swcCinemaRenderer);
+            SdlPresentSwcFrame(swcCinemaRenderer);
         }
         if (frames > 0 && elapsed >= interval) {
             nTickCount60Hz = (unsigned int)((uint64_t)current * 60 / 1000);
@@ -1456,8 +1455,7 @@ int SdlSwcVisitCinema(int view, int obj, short frames)
                 result = -1;
                 goto done;
             }
-            SdlDrawSwcOptionNotice(swcCinemaRenderer);
-            SDL_RenderPresent(swcCinemaRenderer);
+            SdlPresentSwcFrame(swcCinemaRenderer);
             nRenderedSpaceFrame++;
             frames--;
             elapsed -= interval;
@@ -1835,8 +1833,7 @@ draw_scene:
                 200, swcCinemaColors[129], "Press <sp> to continue") != 0) {
             goto done;
         }
-        SdlDrawSwcOptionNotice(swcCinemaRenderer);
-        SDL_RenderPresent(swcCinemaRenderer);
+        SdlPresentSwcFrame(swcCinemaRenderer);
         if (titleMenu && ticks > 10000) {
             result = SWC_MOVIE_SKIPPED;
             break;
@@ -2735,8 +2732,7 @@ begin_flight:
                 goto done;
             if (paused && SwcDrawPauseMessage(renderer, colors) != 0)
                 goto done;
-            SdlDrawSwcOptionNotice(renderer);
-            SDL_RenderPresent(renderer);
+            SdlPresentSwcFrame(renderer);
             lastDraw = SDL_GetTicks();
             redraw = 0;
         }

@@ -155,22 +155,6 @@ static int SdlDrawIndexedFrame(const unsigned char *pixels,
         SDL_RenderCopy(g_pSdlRenderer, g_pSdlFrameTexture, 0, dest) == 0;
 }
 
-/* Saves the picture drawn in dest. */
-static void SdlSaveIndexedScreenshot(const SDL_Rect *dest)
-{
-    unsigned char *pixels;
-
-    pixels = malloc((size_t)dest->w * dest->h * 3);
-    if (pixels != 0 &&
-        SDL_RenderReadPixels(g_pSdlRenderer, dest, SDL_PIXELFORMAT_RGB24,
-                             pixels, dest->w * 3) != 0) {
-        free(pixels);
-        pixels = 0;
-    }
-    SdlSaveScreenshot(pixels, dest->w, dest->h, 0);
-    free(pixels);
-}
-
 int SdlPresentIndexedFrame(const unsigned char *pixels,
                               const unsigned char *palette)
 {
@@ -205,7 +189,7 @@ int SdlPresentIndexedFrame(const unsigned char *pixels,
     if (SdlScreenshotRequested()) {
         if (!SdlDrawIndexedFrame(pixels, palette, &dest))
             return 0;
-        SdlSaveIndexedScreenshot(&dest);
+        SdlSaveRendererScreenshot(g_pSdlRenderer, &dest);
     }
     if (!SdlDrawIndexedFrame(SdlScreenshotFrame(pixels, palette), palette,
                              &dest))

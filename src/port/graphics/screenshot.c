@@ -1,8 +1,8 @@
 /* Screenshots: the picture as presented goes to a PNG in the screenshots
- * folder (platform/folders.c), named as ScummVM names its own, and a line in
- * the game's 8-row font says so for two seconds. The renderers save the
- * picture before drawing that line, on a copy of the frame, so neither the
- * game nor any screenshot sees it. */
+ * folder (platform/folders.c), named as ScummVM names its own, and a line
+ * says so for two seconds: in WC1's 8-row font, drawn on a copy of the frame,
+ * or as one of SWC's notices (swc_options.c). The renderers save the picture
+ * before drawing that line, so neither the game nor any screenshot sees it. */
 #include "wc1.h"
 
 #include "video_internal.h"
@@ -11,6 +11,7 @@
 #include "platform/folders.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SDL_PORT_SCREENSHOT_MESSAGE_TICKS 2000
@@ -51,8 +52,8 @@ static int ScreenshotFileExists(const char *path)
     return 1;
 }
 
-void SdlSaveScreenshot(const unsigned char *pixels, int width, int height,
-                       int bottomUp)
+const char *SdlSaveScreenshot(const unsigned char *pixels, int width,
+                              int height, int bottomUp)
 {
     char folder[1024];
     char path[1200];
@@ -61,9 +62,10 @@ void SdlSaveScreenshot(const unsigned char *pixels, int width, int height,
 
     g_bScreenshotRequested = 0;
     SdlGetScreenshotFolder(folder, sizeof(folder));
-    /* The first free number, as ScummVM takes it. */
+    /* The first free number, as ScummVM takes it, after the game's name. */
     for (number = 1; number < SDL_PORT_SCREENSHOT_LIMIT; number++) {
-        SDL_snprintf(name, sizeof(name), "wc1-%05d.png", number);
+        SDL_snprintf(name, sizeof(name), "%s-%05d.png",
+                     SdlSwcFlightActive() ? "swc" : "wc1", number);
         SDL_snprintf(path, sizeof(path), "%s%s%s", folder,
                      folder[0] != 0 ? SDL_PORT_PATH_SEPARATOR : "", name);
         if (!ScreenshotFileExists(path))
@@ -81,6 +83,37 @@ void SdlSaveScreenshot(const unsigned char *pixels, int width, int height,
     }
     g_dwScreenshotMessageEnd =
         SDL_GetTicks() + SDL_PORT_SCREENSHOT_MESSAGE_TICKS;
+    return g_szScreenshotMessage;
+}
+
+const char *SdlSaveRendererScreenshot(SDL_Renderer *renderer,
+                                      const SDL_Rect *area)
+{
+    const char *message;
+    unsigned char *pixels;
+    SDL_Rect viewport;
+    float scaleX;
+    float scaleY;
+
+    if (area == 0) {
+        /* SDL reports the viewport in drawing units, which a logical size
+           scales; at scale 1 they are output pixels. */
+        SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+        SDL_RenderSetScale(renderer, 1.0f, 1.0f);
+        SDL_RenderGetViewport(renderer, &viewport);
+        SDL_RenderSetScale(renderer, scaleX, scaleY);
+        area = &viewport;
+    }
+    pixels = malloc((size_t)area->w * area->h * 3);
+    if (pixels != 0 &&
+        SDL_RenderReadPixels(renderer, area, SDL_PIXELFORMAT_RGB24, pixels,
+                             area->w * 3) != 0) {
+        free(pixels);
+        pixels = 0;
+    }
+    message = SdlSaveScreenshot(pixels, area->w, area->h, 0);
+    free(pixels);
+    return message;
 }
 
 static int ScreenshotMessageUp(void)
