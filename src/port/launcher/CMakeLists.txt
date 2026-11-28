@@ -39,6 +39,11 @@ FetchContent_Declare(
     SOURCE_SUBDIR api/cpp
 )
 FetchContent_MakeAvailable(Slint)
+# GNU make 4.4 hands CMake's -s down as a bare "s" in MAKEFLAGS, which the
+# jemalloc build inside slint-compiler reorders into a target name.
+if(TARGET slint-compiler)
+    corrosion_set_env_vars(slint-compiler MAKEFLAGS=)
+endif()
 FetchContent_Declare(
     NativeFileDialogExtended
     GIT_REPOSITORY https://github.com/btzy/nativefiledialog-extended.git
