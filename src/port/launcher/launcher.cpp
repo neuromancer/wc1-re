@@ -745,6 +745,21 @@ void fit_scale_to_output()
 }
 #endif
 
+/* A text field's line, trimmed, as a fixed-size option; a longer one is cut
+   where a character starts. */
+void copy_text_option(std::string_view text, char *target, size_t capacity)
+{
+    const auto first = text.find_first_not_of(' ');
+    text = first == std::string_view::npos
+        ? std::string_view()
+        : text.substr(first, text.find_last_not_of(' ') - first + 1);
+    size_t size = std::min(text.size(), capacity - 1);
+    while (size > 0 && size < text.size() && (static_cast<unsigned char>(text[size]) & 0xc0) == 0x80)
+        size--;
+    std::memcpy(target, text.data(), size);
+    target[size] = '\0';
+}
+
 int dead_zone_percent(float value)
 {
     return std::clamp(static_cast<int>(std::lround(value)), 0, SDL_JOYSTICK_DEAD_ZONE_MAXIMUM);
@@ -1198,6 +1213,10 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
             slint::SharedString(flight_fps_text(options->flightFpsHalves)));
     }
     show_audio_devices(*window);
+    window->set_net_mode(std::clamp(options->netMode, static_cast<int>(SDL_LAUNCHER_NET_ALONE),
+                                    static_cast<int>(SDL_LAUNCHER_NET_JOIN)));
+    window->set_net_where(slint::SharedString(options->netWhere));
+    window->set_net_callsign(slint::SharedString(options->netCallsign));
     std::string mt32Roms(options->mt32Roms);
     const std::string mt32Model(options->mt32Model);
     refresh_mt32_roms(*window, mt32Roms, mt32Model);
@@ -1246,6 +1265,11 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
             (campaign == SDL_LAUNCHER_CAMPAIGN_SM15 && !window->get_sm15_data()) ||
             (credits && !window->get_swc_credits()))
             return;
+        // A room or a host to join needs its code or address.
+        if (!window->get_net_ready()) {
+            window->set_settings_tab(1);
+            return;
+        }
         std::error_code error;
         const std::string directory(window->get_game_directory());
         const auto absoluteDirectory = fs::absolute(path_from_utf8(directory), error);
@@ -1365,6 +1389,12 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
                                           static_cast<int>(SDL_LAUNCHER_FLIGHT_FPS_MAXIMUM));
     if (mt32Roms.size() < sizeof(options->mt32Roms))
         std::memcpy(options->mt32Roms, mt32Roms.c_str(), mt32Roms.size() + 1);
+    options->netMode = std::clamp(window->get_net_mode(), static_cast<int>(SDL_LAUNCHER_NET_ALONE),
+                                  static_cast<int>(SDL_LAUNCHER_NET_JOIN));
+    copy_text_option(std::string_view(window->get_net_where()), options->netWhere,
+                     sizeof(options->netWhere));
+    copy_text_option(std::string_view(window->get_net_callsign()), options->netCallsign,
+                     sizeof(options->netCallsign));
     options->swcDemo = window->get_swc_demo();
     if (!configPath.empty() && !save_launcher_config(configPath, *options))
         std::fprintf(stderr, "Cannot save launcher settings: %s\n",

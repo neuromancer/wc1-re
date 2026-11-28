@@ -144,6 +144,9 @@ ejecting, or dying; quit from the barracks menu.
 | `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, double-resolution HUD text, Smooth spaceflight |
 | `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
+| `--room=CODE` | Meet in a lobbylink room for co-op |
+| `--host-game`, `--join=ADDRESS[:PORT]` | Host co-op over TCP, or join the game hosted at that address |
+| `--callsign=NAME` | The callsign flown under in co-op |
 
 ## Co-op over the network
 
@@ -152,7 +155,8 @@ The port flies co-op missions with the Wing Commander multiplayer of
 [in the browser](https://fireflyk64.github.io/dosbox/): it speaks the same
 messages, so any mix of them can share a game. The host's game runs the
 mission; each wingman flies their own ship. As in dosbox3d, the settings are
-environment variables:
+environment variables, which the launcher's **Multiplayer** choices and the
+`--room`, `--host-game` and `--join` options also set:
 
 | Variable | Effect |
 | --- | --- |

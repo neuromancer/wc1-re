@@ -3,6 +3,7 @@ import {
     CheckBox,
     ComboBox,
     GroupBox,
+    LineEdit,
     Palette,
     ScrollView,
     Slider,
@@ -88,6 +89,14 @@ export component LauncherWindow inherits Window {
     out property <[string]> speed-choices: root.custom-flight-fps-halves > 0
         ? [@tr("Normal (20 FPS)"), @tr("Slow (16 FPS)"), @tr("Custom ({} FPS)", root.custom-flight-fps)]
         : [@tr("Normal (20 FPS)"), @tr("Slow (16 FPS)")];
+    // Co-op with dosbox3d's multiplayer (SdlLauncherNetMode): 0 alone, 1 in a
+    // room, 2 hosting, 3 joining a host. net-where is the room code or the
+    // host's address.
+    in-out property <int> net-mode;
+    in-out property <string> net-where;
+    in-out property <string> net-callsign;
+    out property <bool> net-needs-where: root.net-mode == 1 || root.net-mode == 3;
+    out property <bool> net-ready: !root.net-needs-where || root.net-where != "";
     in-out property <bool> joystick-rumble;
     in-out property <bool> joystick-mouse-turning;
     in-out property <int> joystick-mode-index;
@@ -538,6 +547,70 @@ export component LauncherWindow inherits Window {
                                         wrap: word-wrap;
                                         vertical-stretch: 0;
                                     }
+                                }
+                            }
+                        }
+
+                        GroupBox {
+                            title: @tr("Multiplayer");
+                            vertical-stretch: 0;
+
+                            VerticalLayout {
+                                spacing: 8px;
+                                alignment: start;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+
+                                    ComboBox {
+                                        horizontal-stretch: 1;
+                                        model: [
+                                            @tr("Play alone"),
+                                            @tr("Meet in a room"),
+                                            @tr("Host over the network"),
+                                            @tr("Join a host")
+                                        ];
+                                        current-index <=> root.net-mode;
+                                    }
+
+                                    if root.net-needs-where: Text {
+                                        text: root.net-mode == 3 ? @tr("Address") : @tr("Room code");
+                                        vertical-alignment: center;
+                                    }
+
+                                    if root.net-needs-where: LineEdit {
+                                        horizontal-stretch: 1;
+                                        placeholder-text: root.net-mode == 3 ? @tr("host or host:port") : @tr("4 to 64 letters, digits, - or _");
+                                        text <=> root.net-where;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+
+                                    Text {
+                                        text: @tr("Callsign");
+                                        vertical-alignment: center;
+                                    }
+
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        enabled: root.net-mode != 0;
+                                        placeholder-text: @tr("The pilot's own");
+                                        text <=> root.net-callsign;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.net-mode == 1 ? @tr("The first player in the room hosts; the others fly as wingmen.")
+                                        : root.net-mode == 2 ? @tr("Wingmen join this computer's address, on TCP port 13255.")
+                                        : root.net-mode == 3 ? @tr("The host's name or IP address, with :port when it is not 13255.")
+                                        : @tr("Fly co-op with dosbox3d's Wing Commander multiplayer: the host runs the mission, each wingman flies their own ship.");
+                                    color: root.net-ready ? Palette.foreground : #b45f06;
+                                    opacity: root.net-ready ? 0.65 : 1;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    vertical-stretch: 0;
                                 }
                             }
                         }
