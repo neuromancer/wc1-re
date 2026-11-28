@@ -13,6 +13,7 @@
 
 static int bNetChatOpen;
 static int bNetChatSkipText;
+static SDL_bool bNetChatTextWasActive;
 static char szNetChatLine[NET_CHAT_LENGTH + 1];
 static char szNetChatShown[NET_CHAT_LENGTH + 8];
 
@@ -26,6 +27,8 @@ static void NetChatClose(void)
 {
     bNetChatOpen = 0;
     szNetChatLine[0] = '\0';
+    if (!bNetChatTextWasActive)
+        SDL_StopTextInput();
     SetHudMessageText(szNetChatShown, cYellowColour, 1);
 }
 
@@ -100,6 +103,10 @@ int SdlNetChatEvent(const SDL_Event *event)
             bNetChatOpen = 1;
             bNetChatSkipText = 1;
             szNetChatLine[0] = '\0';
+            /* The port reads keys, not text, until a line is typed. */
+            bNetChatTextWasActive = SDL_IsTextInputActive();
+            if (!bNetChatTextWasActive)
+                SDL_StartTextInput();
             NetChatShow();
             return 1;
         }

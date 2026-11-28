@@ -178,6 +178,9 @@ static uint32_t nNetVictoryPlusOne;
 static double afNetFrameTimes[128];
 static int nNetFrameTimeCount;
 static int bNetWarnedProtocol;
+static char szNetHostCallsign[14];
+static int nNetRenamedPilot = -1;
+static char szNetSavedCallsign[14];
 static int bNetAtExit;
 
 static int NetEnvInt(const char *name, int fallback)
@@ -1943,6 +1946,57 @@ static void NetTakePositions(void)
     }
 }
 
+/* The host's callsign, from its chat: dosbox3d's note_leader_callsign. */
+static void NetNoteHostCallsign(const wcnet_Chat *chat)
+{
+    if (chat->ship_id == 0 && chat->callsign != NULL && strlen(chat->callsign) > 1 &&
+        strcmp(chat->callsign, "BLUEHAIR") != 0)
+        SDL_strlcpy(szNetHostCallsign, chat->callsign, sizeof(szNetHostCallsign));
+}
+
+/* On a wingman the host's body wears a wingman's face (Iceman by default):
+ * it bears the host's callsign, the pilot's own coming back as the flight
+ * ends, before the debriefing and the save. */
+static void NetLeaderNameTick(void)
+{
+    static int calls;
+    const char *wanted = stNetConfig.hostCallsign[0] != '\0' ? stNetConfig.hostCallsign
+                                                              : szNetHostCallsign;
+    PilotRecord *record;
+    char name[14];
+    int slot = anNetToLocal[0];
+    int pilot;
+    int i;
+
+    if (++calls % 20 != 0 || wanted[0] == '\0' || slot <= 0 || slot >= NET_SHIP_SLOTS ||
+        !NetSlotInUse(slot))
+        return;
+    pilot = acShipRating[slot];
+    if (pilot < 0 || pilot > 7 || apWingmanPilotsList[pilot] == NULL)
+        return;
+    for (i = 0; i < 13 && wanted[i] != '\0'; i++)
+        name[i] = (char)SDL_toupper((unsigned char)wanted[i]);
+    name[i] = '\0';
+    record = apWingmanPilotsList[pilot];
+    if (nNetRenamedPilot != pilot) {
+        if (nNetRenamedPilot >= 0)
+            memcpy(apWingmanPilotsList[nNetRenamedPilot]->callsign, szNetSavedCallsign,
+                   sizeof(szNetSavedCallsign));
+        memcpy(szNetSavedCallsign, record->callsign, sizeof(szNetSavedCallsign));
+        nNetRenamedPilot = pilot;
+    }
+    memcpy(record->callsign, name, sizeof(name));
+}
+
+static void NetLeaderNameRestore(void)
+{
+    if (nNetRenamedPilot < 0)
+        return;
+    memcpy(apWingmanPilotsList[nNetRenamedPilot]->callsign, szNetSavedCallsign,
+           sizeof(szNetSavedCallsign));
+    nNetRenamedPilot = -1;
+}
+
 static void NetPollClientChat(void)
 {
     wcnet_NetworkMessage msg;
@@ -1954,8 +2008,10 @@ static void NetPollClientChat(void)
     }
     if (got == 0)
         return;
-    if (msg.has_chat && msg.chat.message != NULL)
+    if (msg.has_chat && msg.chat.message != NULL) {
+        NetNoteHostCallsign(&msg.chat);
         SdlNetShowChat(msg.chat.callsign, msg.chat.message, (int)msg.chat.ship_id);
+    }
     SdlNetFreeMessage(&msg);
 }
 
@@ -2042,6 +2098,7 @@ static void NetClientFrameTop(void)
     msg.has_frame_number = true;
     msg.frame_number = ++nNetFrameNumber;
     NetLogShips(nNetLastServerFrame);
+    NetLeaderNameTick();
     NetPopulateOwnUpdate(&msg);
     now = SdlNetNowMs();
     NetBindFrame(&msg, 0);
@@ -2428,6 +2485,7 @@ static void NetClientMissionEnded(void)
 {
     pb_bytes_array_t *bytes;
 
+    NetLeaderNameRestore();
     NetLiven();
     bNetWithinBriefedMission = 0;
     if (!bNetDead) {
