@@ -1,0 +1,17 @@
+# nanopb options for wc1.proto: what the wire carries in variable amounts is
+# allocated by the decoder, so no peer's message can overflow a fixed array.
+wcnet.ShipHealth.shield                              type:FT_POINTER
+wcnet.ShipHealth.shield_max                          type:FT_POINTER
+wcnet.ShipHealth.armor                               type:FT_POINTER
+wcnet.WeaponFire.gun                                 type:FT_POINTER
+wcnet.MissionEnd.mission_tree_progress               type:FT_POINTER
+wcnet.MissionEnd.objective_flags                     type:FT_POINTER
+wcnet.PlayerEnd.objective_flags                      type:FT_POINTER
+wcnet.Frame.update                                   type:FT_POINTER
+wcnet.Frame.event                                    type:FT_POINTER
+wcnet.Frame.humans                                   type:FT_POINTER
+wcnet.Connect.callsign                               type:FT_POINTER
+wcnet.Connect.lastname                               type:FT_POINTER
+wcnet.Chat.message                                   type:FT_POINTER
+wcnet.Chat.callsign                                  type:FT_POINTER
+wcnet.ServerSendBriefingStart.mission_tree_progress  type:FT_POINTER

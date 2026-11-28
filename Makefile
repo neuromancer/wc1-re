@@ -15,6 +15,7 @@
 #   make run-modern     run the SDL2 port in MODERN_RUN_DIR (data/full)
 #   make site           build the source browser, out/site/html
 #   make check-fuzz     build and run the flight fuzzer
+#   make check-net      check the network codec against libprotobuf's bytes
 
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
@@ -900,6 +901,29 @@ $(MODERN_MUNT_OBJS): $(MODERN_OUT_DIR)/obj/third_party/munt/%.o: third_party/mun
 		$(MODERN_DEPFLAGS) -c $< -o $@
 
 $(MODERN_OUT_DIR)/obj/port/audio/mt32.o: MODERN_CPPFLAGS += -Ithird_party/munt
+
+# The network messages: src/port/net/wc1.proto comes from dosbox3d through
+# bin/sync-wcnet.py, and nanopb_generator (pip install nanopb) makes the C.
+NANOPB_CPPFLAGS = -Ithird_party/nanopb -DPB_ENABLE_MALLOC=1
+MODERN_NANOPB_SRCS = \
+	third_party/nanopb/pb_common.c \
+	third_party/nanopb/pb_decode.c \
+	third_party/nanopb/pb_encode.c
+NANOPB_GENERATOR ?= nanopb_generator
+.PHONY: net-proto check-net
+net-proto:
+	cd src/port/net && $(NANOPB_GENERATOR) -f wc1.options wc1.proto
+
+NET_CODEC_TEST = $(MODERN_OUT_DIR)/net-codec-test$(MODERN_EXE_SUFFIX)
+$(NET_CODEC_TEST): tests/net/codec_test.c tests/net/wc1_vectors.h \
+		src/port/net/wc1.pb.c src/port/net/wc1.pb.h $(MODERN_NANOPB_SRCS)
+	@mkdir -p $(dir $@)
+	$(MODERN_CC) -std=c11 -Wall -Wextra $(NANOPB_CPPFLAGS) -Isrc/port \
+		$(MODERN_SANITIZER_FLAGS) tests/net/codec_test.c \
+		src/port/net/wc1.pb.c $(MODERN_NANOPB_SRCS) -o $@
+
+check-net: $(NET_CODEC_TEST)
+	$(NET_CODEC_TEST)
 
 $(MODERN_OUT_DIR)/obj/third_party/ymfm/%.o: third_party/ymfm/%.cpp | modern-check-deps
 	@mkdir -p $(dir $@)
