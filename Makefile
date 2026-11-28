@@ -649,6 +649,7 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/audio/audio.c \
 	src/port/game/dos_intro.c \
 	src/port/input/events.c \
+	src/port/graphics/gl_functions.c \
 	src/port/graphics/gl_renderer.c \
 	src/port/graphics/hires_hud.c \
 	src/port/graphics/interpolation.c \
