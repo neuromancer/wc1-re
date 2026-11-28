@@ -910,8 +910,38 @@ static void EraseShownHiResGlyphs(unsigned char *frame)
     }
 }
 
-/* Draws a run of adjacent glyphs, first to last, on the layer in the hi-res
-   font's spacing. */
+/* Draws a glyph's bitmap in a hi-res font on the layer, its left edge at
+   left and its ink in the colour the game drew it in. A font shorter than
+   twice the cell is centred in it. A hidden glyph keeps its place undrawn. */
+static void DrawHiResGlyph(const HiResGlyph *glyph, const unsigned char *font,
+                           const unsigned char *bitmap, int width, int height,
+                           int left)
+{
+    unsigned char value;
+    int row;
+    int column;
+    int top;
+
+    if (glyph->misses != 0)
+        return;
+    top = glyph->y * SDL_PORT_HIRES_SCALE;
+    if (height < glyph->height * SDL_PORT_HIRES_SCALE)
+        top += (glyph->height * SDL_PORT_HIRES_SCALE - height) / 2;
+    for (row = 0; row < height; row++) {
+        for (column = 0; column < width; column++) {
+            value = bitmap[row * width + column];
+            if (value == 0xff || value == font[3])
+                continue;
+            SetHiResPixel(left + column, top + row,
+                          value == font[2] ? glyph->colour : value);
+        }
+    }
+}
+
+/* Draws a run of adjacent glyphs, first to last, on the layer. The
+   double-resolution cockpit font redraws each letter at twice its cell's
+   size, so each glyph takes its cell's place; another font keeps its own
+   spacing across the run. */
 static void DrawHiResRun(unsigned int first, unsigned int last)
 {
     const HiResGlyph *glyph;
@@ -919,24 +949,29 @@ static void DrawHiResRun(unsigned int first, unsigned int last)
     const unsigned char *font;
     size_t fontSize;
     unsigned int index;
-    unsigned char value;
-    unsigned char fontInk;
     unsigned char fontBackground;
     int width;
     int height;
     int left;
-    int top;
     int total;
     int overflow;
     int lead;
-    int row;
-    int column;
 
     /* A run's cells share their height, and so their font. */
     font = HiResFontFor(g_aHiResGlyphs[first].height, &fontSize);
     if (font == 0)
         return;
-    fontInk = font[2];
+    if (font == abHiResCockpitFont) {
+        for (index = first; index < last; index++) {
+            glyph = &g_aHiResGlyphs[index];
+            bitmap = FindHiResGlyph(font, fontSize, glyph->character, &width,
+                                    &height);
+            if (bitmap != 0)
+                DrawHiResGlyph(glyph, font, bitmap, width, height,
+                               glyph->x * SDL_PORT_HIRES_SCALE);
+        }
+        return;
+    }
     fontBackground = font[3];
     total = 0;
     for (index = first; index < last; index++) {
@@ -974,18 +1009,7 @@ static void DrawHiResRun(unsigned int first, unsigned int last)
             left--;
             overflow--;
         }
-        top = glyph->y * SDL_PORT_HIRES_SCALE;
-        if (height < glyph->height * SDL_PORT_HIRES_SCALE)
-            top += (glyph->height * SDL_PORT_HIRES_SCALE - height) / 2;
-        for (row = 0; row < height && glyph->misses == 0; row++) {
-            for (column = 0; column < width; column++) {
-                value = bitmap[row * width + column];
-                if (value == 0xff || value == fontBackground)
-                    continue;
-                SetHiResPixel(left + column, top + row,
-                              value == fontInk ? glyph->colour : value);
-            }
-        }
+        DrawHiResGlyph(glyph, font, bitmap, width, height, left);
         left += width;
     }
 }
