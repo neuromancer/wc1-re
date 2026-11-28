@@ -496,7 +496,9 @@ int main(int argumentCount, char **arguments)
         return 1;
     }
 
-    windowFlags = SDL_WINDOW_RESIZABLE;
+    /* Draw at the display's own resolution, as the SWC window does, rather
+       than a half-size picture that a Retina display doubles (#29). */
+    windowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
     if (launcherOptions.fullscreen)
         windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
     if (!SdlConfigureVideoWindow(&windowFlags)) {
