@@ -156,6 +156,14 @@ This needs Python 3.10+, a C/C++ compiler, the SDL2 and LZO2 development
 packages, CMake, Rust, and a C++20 compiler; the game is written to
 `out-modern/`. `make -j` rebuilds the original `WC1.EXE`.
 
+On Debian and Ubuntu, the packages are:
+
+```sh
+sudo apt install build-essential cmake python3 pkg-config libsdl2-dev \
+    liblzo2-dev libfontconfig1-dev libdbus-1-dev      # make modern-gui
+sudo apt install clang lld libclang-dev ninja-build   # make (WC1.EXE)
+```
+
 ## Acknowledgements
 
 Special thanks to:
