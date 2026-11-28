@@ -119,11 +119,8 @@ static const GLchar g_baseFragmentShaderSource[] =
     "out vec4 outputColour;\n"
     "void main()\n"
     "{\n"
-    "    ivec2 size = textureSize(u_frame, 0);\n"
-    "    ivec2 point = ivec2(v_texCoord * vec2(size));\n"
-    "    point = clamp(point, ivec2(0), size - ivec2(1));\n"
-    "    int index = int(floor(\n"
-    "        texelFetch(u_frame, point, 0).r * 255.0 + 0.5));\n"
+    "    ivec2 point = ivec2(v_texCoord * vec2(textureSize(u_frame, 0)));\n"
+    "    int index = int(texelFetch(u_frame, point, 0).r * 255.0 + 0.5);\n"
     "    outputColour = texelFetch(u_palette, ivec2(index, 0), 0);\n"
     "}\n";
 
@@ -147,10 +144,9 @@ static const GLchar g_spriteFragmentShaderSource[] =
     "    if (point.x < 0 || point.y < 0 ||\n"
     "        point.x >= size.x || point.y >= size.y)\n"
     "        return vec4(0.0);\n"
-    "    int index = int(floor(\n"
-    "        texelFetch(u_atlas,\n"
-    "                   ivec3(atlasRect.xy + point, int(v_spriteInfo.y)),\n"
-    "                   0).r * 255.0 + 0.5));\n"
+    "    int index = int(texelFetch(u_atlas,\n"
+    "                    ivec3(atlasRect.xy + point, int(v_spriteInfo.y)),\n"
+    "                    0).r * 255.0 + 0.5);\n"
     "    if (index == 255)\n"
     "        return vec4(0.0);\n"
     "    vec4 colour = texelFetch(u_palette, ivec2(index, 0), 0);\n"
@@ -167,8 +163,8 @@ static const GLchar g_spriteFragmentShaderSource[] =
     "        discard;\n"
     "    if (texelFetch(u_viewMask, logical, 0).r < 0.5)\n"
     "        discard;\n"
-    "    int baseIndex = int(floor(\n"
-    "        texelFetch(u_frame, logical, 0).r * 255.0 + 0.5));\n"
+    "    int baseIndex = int(\n"
+    "        texelFetch(u_frame, logical, 0).r * 255.0 + 0.5);\n"
     "    if (baseIndex != u_clearIndex)\n"
     "        discard;\n"
     "    vec2 size = v_atlasRect.zw;\n"
@@ -187,8 +183,8 @@ static const GLchar g_spriteFragmentShaderSource[] =
     "        discard;\n"
     "}\n";
 
-/* The hi-res HUD layer (src/port/graphics/hires_hud.c) is an index and a coverage
-   byte per 640x400 pixel. */
+/* The hi-res HUD layer (hires_hud.c) is an index and a coverage byte per
+   640x400 pixel. */
 static const GLchar g_overlayFragmentShaderSource[] =
     "#version 150\n"
     "uniform sampler2D u_layer;\n"
@@ -197,13 +193,11 @@ static const GLchar g_overlayFragmentShaderSource[] =
     "out vec4 outputColour;\n"
     "void main()\n"
     "{\n"
-    "    ivec2 size = textureSize(u_layer, 0);\n"
-    "    ivec2 point = ivec2(v_texCoord * vec2(size));\n"
-    "    point = clamp(point, ivec2(0), size - ivec2(1));\n"
+    "    ivec2 point = ivec2(v_texCoord * vec2(textureSize(u_layer, 0)));\n"
     "    vec2 texel = texelFetch(u_layer, point, 0).rg;\n"
     "    if (texel.g < 0.5)\n"
     "        discard;\n"
-    "    int index = int(floor(texel.r * 255.0 + 0.5));\n"
+    "    int index = int(texel.r * 255.0 + 0.5);\n"
     "    outputColour = texelFetch(u_palette, ivec2(index, 0), 0);\n"
     "}\n";
 
