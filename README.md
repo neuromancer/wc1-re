@@ -5,8 +5,8 @@ Commander: The Kilrathi Saga* (1996). The rebuilt `WC1.EXE` matches the
 original byte for byte.
 
 It also provides a native port for Windows, Linux, and macOS that plays the
-Kilrathi Saga and FM Towns versions, the original DOS release (in part), and the
-Super Wing Commander Mac demo.
+Kilrathi Saga and FM Towns versions, the original DOS release (in part), and
+Super Wing Commander for the Mac and its demo.
 
 No original game data or Sega CD voice recordings are included.
 
@@ -26,7 +26,7 @@ GitHub Sponsors](https://github.com/sponsors/neuromancer).
 - *Wing Commander* for the FM Towns
 - Secret Missions 1.5, the fans' port of *Super Wing Commander*'s Covert
   Missions
-- The *Super Wing Commander* Mac demo
+- *Super Wing Commander* for the Mac, and its demo
 - The Sega CD voice recordings, for voiced dialogue and radio messages
 
 ## Screenshots
@@ -77,7 +77,9 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
   writable folder. For CD music, put the disc's CUE sheet beside `WC.EXP` as
   `TOWNS.CUE`.
 - **Sega CD voices:** put the recordings in `Data/Voice` beside `GAMEDAT`.
-- **Super Wing Commander demo:** unzip the
+- **Super Wing Commander:** copy the Mac CD's files to a folder, keeping their
+  resource forks (MacBinary copies also work), and select it. For the demo,
+  unzip the
   [Mac demo](https://archive.org/details/super-wing-commander-demo-1.0.2-mac)
   and select its `SuperWing DEMO` folder.
 - **Autosave:** the game saves to slot 8 when a campaign starts or loads and
