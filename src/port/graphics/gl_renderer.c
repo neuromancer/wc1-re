@@ -76,6 +76,16 @@ typedef enum GlFrameState {
 #define GL_RENDERER_SPRITE_ATLAS_PADDING 1
 #define GL_RENDERER_CACHED_FRAME_CAPACITY 2048
 
+/* Each texture stays bound on a unit of its own, where the programs read it
+   by the sampler of its name (LinkRendererProgram). */
+enum {
+    GL_RENDERER_FRAME_UNIT,
+    GL_RENDERER_PALETTE_UNIT,
+    GL_RENDERER_VIEW_MASK_UNIT,
+    GL_RENDERER_ATLAS_UNIT,
+    GL_RENDERER_LAYER_UNIT
+};
+
 static const GLchar g_vertexShaderSource[] =
     "#version 150\n"
     "in vec2 a_position;\n"
@@ -103,25 +113,25 @@ static const GLchar g_vertexShaderSource[] =
 
 static const GLchar g_baseFragmentShaderSource[] =
     "#version 150\n"
-    "uniform sampler2D u_indices;\n"
+    "uniform sampler2D u_frame;\n"
     "uniform sampler2D u_palette;\n"
     "in vec2 v_texCoord;\n"
     "out vec4 outputColour;\n"
     "void main()\n"
     "{\n"
-    "    ivec2 size = textureSize(u_indices, 0);\n"
+    "    ivec2 size = textureSize(u_frame, 0);\n"
     "    ivec2 point = ivec2(v_texCoord * vec2(size));\n"
     "    point = clamp(point, ivec2(0), size - ivec2(1));\n"
     "    int index = int(floor(\n"
-    "        texelFetch(u_indices, point, 0).r * 255.0 + 0.5));\n"
+    "        texelFetch(u_frame, point, 0).r * 255.0 + 0.5));\n"
     "    outputColour = texelFetch(u_palette, ivec2(index, 0), 0);\n"
     "}\n";
 
 static const GLchar g_spriteFragmentShaderSource[] =
     "#version 150\n"
-    "uniform sampler2DArray u_indices;\n"
+    "uniform sampler2DArray u_atlas;\n"
     "uniform sampler2D u_palette;\n"
-    "uniform sampler2D u_baseIndices;\n"
+    "uniform sampler2D u_frame;\n"
     "uniform sampler2D u_viewMask;\n"
     "uniform int u_clearIndex;\n"
     "in vec2 v_texCoord;\n"
@@ -138,7 +148,7 @@ static const GLchar g_spriteFragmentShaderSource[] =
     "        point.x >= size.x || point.y >= size.y)\n"
     "        return vec4(0.0);\n"
     "    int index = int(floor(\n"
-    "        texelFetch(u_indices,\n"
+    "        texelFetch(u_atlas,\n"
     "                   ivec3(atlasRect.xy + point, int(v_spriteInfo.y)),\n"
     "                   0).r * 255.0 + 0.5));\n"
     "    if (index == 255)\n"
@@ -158,7 +168,7 @@ static const GLchar g_spriteFragmentShaderSource[] =
     "    if (texelFetch(u_viewMask, logical, 0).r < 0.5)\n"
     "        discard;\n"
     "    int baseIndex = int(floor(\n"
-    "        texelFetch(u_baseIndices, logical, 0).r * 255.0 + 0.5));\n"
+    "        texelFetch(u_frame, logical, 0).r * 255.0 + 0.5));\n"
     "    if (baseIndex != u_clearIndex)\n"
     "        discard;\n"
     "    vec2 size = v_atlasRect.zw;\n"
@@ -181,16 +191,16 @@ static const GLchar g_spriteFragmentShaderSource[] =
    byte per 640x400 pixel. */
 static const GLchar g_overlayFragmentShaderSource[] =
     "#version 150\n"
-    "uniform sampler2D u_indices;\n"
+    "uniform sampler2D u_layer;\n"
     "uniform sampler2D u_palette;\n"
     "in vec2 v_texCoord;\n"
     "out vec4 outputColour;\n"
     "void main()\n"
     "{\n"
-    "    ivec2 size = textureSize(u_indices, 0);\n"
+    "    ivec2 size = textureSize(u_layer, 0);\n"
     "    ivec2 point = ivec2(v_texCoord * vec2(size));\n"
     "    point = clamp(point, ivec2(0), size - ivec2(1));\n"
-    "    vec2 texel = texelFetch(u_indices, point, 0).rg;\n"
+    "    vec2 texel = texelFetch(u_layer, point, 0).rg;\n"
     "    if (texel.g < 0.5)\n"
     "        discard;\n"
     "    int index = int(floor(texel.r * 255.0 + 0.5));\n"
@@ -210,14 +220,6 @@ typedef struct GlRenderer {
     GLuint spriteAtlasTexture;
     GLuint overlayProgram;
     GLuint overlayTexture;
-    GLint overlayIndicesUniform;
-    GLint overlayPaletteUniform;
-    GLint baseIndicesUniform;
-    GLint basePaletteUniform;
-    GLint spriteIndicesUniform;
-    GLint spritePaletteUniform;
-    GLint spriteBaseUniform;
-    GLint spriteMaskUniform;
     GLint spriteClearUniform;
     GlFrameState frameState;
     int hasLayerSnapshot;
@@ -294,49 +296,50 @@ int SdlGlOverlayReady(void)
     return g_renderer.context != 0 && g_renderer.overlayProgram != 0;
 }
 
-/* The renderer's programs share its vertex shader and attributes. */
+/* The renderer's programs share its vertex shader and attributes. A sampler
+   named after a texture reads it on its unit. */
 static GLuint LinkRendererProgram(const GLchar *fragmentSource)
 {
     static const char *const attributes[] = {
         "a_position", "a_texCoord", "a_atlasRect", "a_clip", "a_spriteInfo"};
+    static const char *const samplers[] = {
+        [GL_RENDERER_FRAME_UNIT] = "u_frame",
+        [GL_RENDERER_PALETTE_UNIT] = "u_palette",
+        [GL_RENDERER_VIEW_MASK_UNIT] = "u_viewMask",
+        [GL_RENDERER_ATLAS_UNIT] = "u_atlas",
+        [GL_RENDERER_LAYER_UNIT] = "u_layer"};
+    GLuint program;
+    int unit;
 
-    return SdlLinkGlProgram(g_vertexShaderSource, fragmentSource, attributes,
-                            (int)(sizeof(attributes) / sizeof(attributes[0])));
-}
-
-static int LoadGlUniformLocations(void)
-{
-    g_renderer.baseIndicesUniform =
-        g_gl.GetUniformLocation(g_renderer.baseProgram, "u_indices");
-    g_renderer.basePaletteUniform =
-        g_gl.GetUniformLocation(g_renderer.baseProgram, "u_palette");
-    g_renderer.spriteIndicesUniform = g_gl.GetUniformLocation(
-        g_renderer.spriteProgram, "u_indices");
-    g_renderer.spritePaletteUniform = g_gl.GetUniformLocation(
-        g_renderer.spriteProgram, "u_palette");
-    g_renderer.spriteBaseUniform = g_gl.GetUniformLocation(
-        g_renderer.spriteProgram, "u_baseIndices");
-    g_renderer.spriteMaskUniform = g_gl.GetUniformLocation(
-        g_renderer.spriteProgram, "u_viewMask");
-    g_renderer.spriteClearUniform = g_gl.GetUniformLocation(
-        g_renderer.spriteProgram, "u_clearIndex");
-    if (g_renderer.baseIndicesUniform < 0 ||
-        g_renderer.basePaletteUniform < 0 ||
-        g_renderer.spriteIndicesUniform < 0 ||
-        g_renderer.spritePaletteUniform < 0 ||
-        g_renderer.spriteBaseUniform < 0 || g_renderer.spriteMaskUniform < 0 ||
-        g_renderer.spriteClearUniform < 0) {
-        fprintf(stderr, "OpenGL renderer uniforms are unavailable.\n");
+    program = SdlLinkGlProgram(
+        g_vertexShaderSource, fragmentSource, attributes,
+        (int)(sizeof(attributes) / sizeof(attributes[0])));
+    if (program == 0)
         return 0;
-    }
-    return 1;
+    g_gl.UseProgram(program);
+    for (unit = 0; unit < (int)(sizeof(samplers) / sizeof(samplers[0])); unit++)
+        g_gl.Uniform1i(g_gl.GetUniformLocation(program, samplers[unit]), unit);
+    return program;
 }
 
-static void UploadIndexTexture(GLuint texture, int width, int height,
-                               const unsigned char *pixels)
+/* A texture on its own unit, kept bound there. */
+static GLuint CreateRendererTexture(GLenum target, int unit)
 {
-    g_gl.BindTexture(GL_TEXTURE_2D, texture);
-    g_gl.TexImage2D(GL_TEXTURE_2D, 0, GL_R8, width, height, 0, GL_RED,
+    GLuint texture;
+
+    texture = 0;
+    g_gl.GenTextures(1, &texture);
+    g_gl.ActiveTexture(GL_TEXTURE0 + unit);
+    SdlConfigureGlTexture(target, texture);
+    return texture;
+}
+
+/* Replaces the pixels of the 2D texture on a unit. */
+static void UploadTexture(int unit, GLint internalFormat, GLenum format,
+                          int width, int height, const void *pixels)
+{
+    g_gl.ActiveTexture(GL_TEXTURE0 + unit);
+    g_gl.TexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format,
                     GL_UNSIGNED_BYTE, pixels);
 }
 
@@ -472,9 +475,7 @@ static const GlCachedFrame *CacheShapeFrame(
     memset(g_renderer.decodeScratch, 0xff, pixelCount);
     DecodeShapeFrame(shape, frame, g_renderer.decodeScratch, width,
                      height, leftExtent, topExtent);
-    g_gl.ActiveTexture(GL_TEXTURE0);
-    g_gl.BindTexture(GL_TEXTURE_2D_ARRAY,
-                     g_renderer.spriteAtlasTexture);
+    g_gl.ActiveTexture(GL_TEXTURE0 + GL_RENDERER_ATLAS_UNIT);
     g_gl.TexSubImage3D(
         GL_TEXTURE_2D_ARRAY, 0, atlasLeft, atlasTop, atlasLayer, width, height,
         1, GL_RED, GL_UNSIGNED_BYTE, g_renderer.decodeScratch);
@@ -506,9 +507,7 @@ static void UploadPaletteTexture(const unsigned char *palette)
         rgba[index * 4 + 3] = 0xff;
         index++;
     }
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.paletteTexture);
-    g_gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 1, 0, GL_RGBA,
-                    GL_UNSIGNED_BYTE, rgba);
+    UploadTexture(GL_RENDERER_PALETTE_UNIT, GL_RGBA8, GL_RGBA, 256, 1, rgba);
 }
 
 static void DrawGlQuad(const GlVertex *vertices)
@@ -534,12 +533,6 @@ static void DrawBaseFrame(void)
 {
     g_gl.Disable(GL_BLEND);
     g_gl.UseProgram(g_renderer.baseProgram);
-    g_gl.ActiveTexture(GL_TEXTURE0);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.baseTexture);
-    g_gl.ActiveTexture(GL_TEXTURE1);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.paletteTexture);
-    g_gl.Uniform1i(g_renderer.baseIndicesUniform, 0);
-    g_gl.Uniform1i(g_renderer.basePaletteUniform, 1);
     DrawGlQuad(g_aFrameQuad);
 }
 
@@ -547,18 +540,11 @@ static void DrawBaseFrame(void)
    must be uploaded again. */
 static void DrawHiResLayer(const unsigned char *layer, int changed)
 {
-    g_gl.ActiveTexture(GL_TEXTURE4);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.overlayTexture);
     if (changed)
-        g_gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RG8, SDL_PORT_HIRES_WIDTH,
-                        SDL_PORT_HIRES_HEIGHT, 0, GL_RG, GL_UNSIGNED_BYTE,
-                        layer);
+        UploadTexture(GL_RENDERER_LAYER_UNIT, GL_RG8, GL_RG,
+                      SDL_PORT_HIRES_WIDTH, SDL_PORT_HIRES_HEIGHT, layer);
     g_gl.Disable(GL_BLEND);
     g_gl.UseProgram(g_renderer.overlayProgram);
-    g_gl.ActiveTexture(GL_TEXTURE1);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.paletteTexture);
-    g_gl.Uniform1i(g_renderer.overlayIndicesUniform, 4);
-    g_gl.Uniform1i(g_renderer.overlayPaletteUniform, 1);
     DrawGlQuad(g_aFrameQuad);
 }
 
@@ -664,19 +650,6 @@ static void DrawRecordedSprites(float outputScale)
     g_gl.Enable(GL_BLEND);
     g_gl.BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     g_gl.UseProgram(g_renderer.spriteProgram);
-    g_gl.ActiveTexture(GL_TEXTURE0);
-    g_gl.BindTexture(GL_TEXTURE_2D_ARRAY,
-                     g_renderer.spriteAtlasTexture);
-    g_gl.ActiveTexture(GL_TEXTURE1);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.paletteTexture);
-    g_gl.ActiveTexture(GL_TEXTURE2);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.baseTexture);
-    g_gl.ActiveTexture(GL_TEXTURE3);
-    g_gl.BindTexture(GL_TEXTURE_2D, g_renderer.maskTexture);
-    g_gl.Uniform1i(g_renderer.spriteIndicesUniform, 0);
-    g_gl.Uniform1i(g_renderer.spritePaletteUniform, 1);
-    g_gl.Uniform1i(g_renderer.spriteBaseUniform, 2);
-    g_gl.Uniform1i(g_renderer.spriteMaskUniform, 3);
     g_gl.Uniform1i(g_renderer.spriteClearUniform,
                    g_renderer.spaceClearColour);
     index = 0;
@@ -720,16 +693,13 @@ static int RenderGlFrame(const unsigned char *pixels,
                                   &viewportBottom, &viewportWidth,
                                   &viewportHeight);
     g_gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    g_gl.ActiveTexture(GL_TEXTURE0);
-    UploadIndexTexture(g_renderer.baseTexture, SDL_PORT_FRAME_WIDTH,
-                       SDL_PORT_FRAME_HEIGHT, pixels);
-    g_gl.ActiveTexture(GL_TEXTURE1);
+    UploadTexture(GL_RENDERER_FRAME_UNIT, GL_R8, GL_RED, SDL_PORT_FRAME_WIDTH,
+                  SDL_PORT_FRAME_HEIGHT, pixels);
     UploadPaletteTexture(palette);
-    if (drawSprites) {
-        g_gl.ActiveTexture(GL_TEXTURE3);
-        UploadIndexTexture(g_renderer.maskTexture, SDL_PORT_FRAME_WIDTH,
-                           SDL_PORT_FRAME_HEIGHT, g_renderer.viewMask);
-    }
+    if (drawSprites)
+        UploadTexture(GL_RENDERER_VIEW_MASK_UNIT, GL_R8, GL_RED,
+                      SDL_PORT_FRAME_WIDTH, SDL_PORT_FRAME_HEIGHT,
+                      g_renderer.viewMask);
     g_gl.Viewport(0, 0, drawableWidth, drawableHeight);
     g_gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     g_gl.Clear(GL_COLOR_BUFFER_BIT);
@@ -791,7 +761,6 @@ static void BuildSpaceViewMask(const ScreenViewportGeometry *geometry,
 
 int SdlGlRendererInitialize(SDL_Window *window)
 {
-    GLuint textures[4] = {0, 0, 0, 0};
     GLint maxArrayTextureLayers;
     GLint maxTextureSize;
 
@@ -864,11 +833,14 @@ int SdlGlRendererInitialize(SDL_Window *window)
         4, 2, GL_FLOAT, GL_FALSE, sizeof(GlVertex),
         (const void *)offsetof(GlVertex, magnification));
 
-    g_gl.GenTextures(4, textures);
-    g_renderer.baseTexture = textures[0];
-    g_renderer.paletteTexture = textures[1];
-    g_renderer.maskTexture = textures[2];
-    g_renderer.spriteAtlasTexture = textures[3];
+    g_renderer.baseTexture =
+        CreateRendererTexture(GL_TEXTURE_2D, GL_RENDERER_FRAME_UNIT);
+    g_renderer.paletteTexture =
+        CreateRendererTexture(GL_TEXTURE_2D, GL_RENDERER_PALETTE_UNIT);
+    g_renderer.maskTexture =
+        CreateRendererTexture(GL_TEXTURE_2D, GL_RENDERER_VIEW_MASK_UNIT);
+    g_renderer.spriteAtlasTexture =
+        CreateRendererTexture(GL_TEXTURE_2D_ARRAY, GL_RENDERER_ATLAS_UNIT);
     if (g_renderer.baseTexture == 0 || g_renderer.paletteTexture == 0 ||
         g_renderer.maskTexture == 0 ||
         g_renderer.spriteAtlasTexture == 0) {
@@ -876,37 +848,24 @@ int SdlGlRendererInitialize(SDL_Window *window)
         SdlGlRendererShutdown();
         return 0;
     }
-    SdlConfigureGlTexture(GL_TEXTURE_2D, g_renderer.baseTexture);
-    SdlConfigureGlTexture(GL_TEXTURE_2D, g_renderer.paletteTexture);
-    SdlConfigureGlTexture(GL_TEXTURE_2D, g_renderer.maskTexture);
-    SdlConfigureGlTexture(GL_TEXTURE_2D_ARRAY,
-                       g_renderer.spriteAtlasTexture);
     g_gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    g_gl.ActiveTexture(GL_TEXTURE0 + GL_RENDERER_ATLAS_UNIT);
     g_gl.TexImage3D(
         GL_TEXTURE_2D_ARRAY, 0, GL_R8, g_renderer.spriteAtlasSize,
         g_renderer.spriteAtlasSize, g_renderer.spriteAtlasLayerCount, 0,
         GL_RED, GL_UNSIGNED_BYTE, 0);
+    g_renderer.spriteClearUniform =
+        g_gl.GetUniformLocation(g_renderer.spriteProgram, "u_clearIndex");
 
-    if (!LoadGlUniformLocations()) {
-        SdlGlRendererShutdown();
-        return 0;
-    }
     /* The hi-res HUD text layer is optional: without it the HUD keeps the
        game's own fonts. */
     g_renderer.overlayProgram = LinkRendererProgram(g_overlayFragmentShaderSource);
     if (g_renderer.overlayProgram != 0) {
-        g_gl.GenTextures(1, &g_renderer.overlayTexture);
-        g_renderer.overlayIndicesUniform = g_gl.GetUniformLocation(
-            g_renderer.overlayProgram, "u_indices");
-        g_renderer.overlayPaletteUniform = g_gl.GetUniformLocation(
-            g_renderer.overlayProgram, "u_palette");
-        if (g_renderer.overlayTexture == 0 ||
-            g_renderer.overlayIndicesUniform < 0 ||
-            g_renderer.overlayPaletteUniform < 0) {
+        g_renderer.overlayTexture =
+            CreateRendererTexture(GL_TEXTURE_2D, GL_RENDERER_LAYER_UNIT);
+        if (g_renderer.overlayTexture == 0) {
             g_gl.DeleteProgram(g_renderer.overlayProgram);
             g_renderer.overlayProgram = 0;
-        } else {
-            SdlConfigureGlTexture(GL_TEXTURE_2D, g_renderer.overlayTexture);
         }
     }
     g_gl.Disable(GL_DITHER);
@@ -917,37 +876,23 @@ int SdlGlRendererInitialize(SDL_Window *window)
 
 void SdlGlRendererShutdown(void)
 {
-    GLuint textures[4];
-    int canDeleteResources;
+    GLuint textures[5];
 
     ReleaseRendererStorage();
-    canDeleteResources =
-        g_renderer.context != 0 && g_renderer.window != 0 &&
-        SDL_GL_MakeCurrent(g_renderer.window, g_renderer.context) == 0;
-    if (canDeleteResources && g_gl.DeleteTextures != 0) {
+    /* OpenGL ignores the names of objects never created, which are 0. */
+    if (g_renderer.context != 0 && g_gl.DeleteTextures != 0 &&
+        SDL_GL_MakeCurrent(g_renderer.window, g_renderer.context) == 0) {
         textures[0] = g_renderer.baseTexture;
         textures[1] = g_renderer.paletteTexture;
         textures[2] = g_renderer.maskTexture;
         textures[3] = g_renderer.spriteAtlasTexture;
-        g_gl.DeleteTextures(4, textures);
-        if (g_renderer.overlayTexture != 0)
-            g_gl.DeleteTextures(1, &g_renderer.overlayTexture);
-    }
-    if (canDeleteResources && g_gl.DeleteBuffers != 0 &&
-        g_renderer.vertexBuffer != 0) {
+        textures[4] = g_renderer.overlayTexture;
+        g_gl.DeleteTextures(5, textures);
         g_gl.DeleteBuffers(1, &g_renderer.vertexBuffer);
-    }
-    if (canDeleteResources && g_gl.DeleteVertexArrays != 0 &&
-        g_renderer.vertexArray != 0) {
         g_gl.DeleteVertexArrays(1, &g_renderer.vertexArray);
-    }
-    if (canDeleteResources && g_gl.DeleteProgram != 0) {
-        if (g_renderer.baseProgram != 0)
-            g_gl.DeleteProgram(g_renderer.baseProgram);
-        if (g_renderer.spriteProgram != 0)
-            g_gl.DeleteProgram(g_renderer.spriteProgram);
-        if (g_renderer.overlayProgram != 0)
-            g_gl.DeleteProgram(g_renderer.overlayProgram);
+        g_gl.DeleteProgram(g_renderer.baseProgram);
+        g_gl.DeleteProgram(g_renderer.spriteProgram);
+        g_gl.DeleteProgram(g_renderer.overlayProgram);
     }
     SdlResetHiResHudFont();
     if (g_renderer.context != 0)

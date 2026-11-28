@@ -83,7 +83,8 @@ typedef struct GlFunctions {
 
 extern GlFunctions g_gl;
 
-/* Loads every function of the list into g_gl; 0 when one is missing. */
+/* Loads every function of the list into g_gl, or none: 0 when one is
+   missing. */
 int SdlLoadGlFunctions(void);
 /* Forgets the functions, as when the context goes. */
 void SdlForgetGlFunctions(void);

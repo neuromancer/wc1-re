@@ -30,6 +30,8 @@ int SdlLoadGlFunctions(void)
         "gl" #name, &functionsAvailable);
     SDL_PORT_GL_FUNCTIONS(SDL_PORT_GL_LOAD)
 #undef SDL_PORT_GL_LOAD
+    if (!functionsAvailable)
+        SdlForgetGlFunctions();
     return functionsAvailable;
 }
 
