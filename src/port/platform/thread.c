@@ -1,3 +1,5 @@
+/* The Win32 threads and events the ix code uses (ix_mixer_thread_proc and
+ * hAudioWakeEvent), on SDL threads, mutexes and conditions. */
 #include "wc1sdl.h"
 
 enum SdlHandleType {

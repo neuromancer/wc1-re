@@ -15,6 +15,8 @@ static SdlTimer g_aSdlTimers[16];
 static void *g_pSdlTimerFallback;
 static SDL_SpinLock g_nSdlTimerLock;
 
+/* On SDL's timer thread. The game's only timer, FrameTimerCallback, clears
+   bFrameTickPendingFlag. */
 static Uint32 SdlTimerCallback(Uint32 interval, void *parameter)
 {
     LPTIMECALLBACK callback;

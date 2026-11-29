@@ -17,6 +17,8 @@ static Uint32 voiceMouthCount;
  * above the music, without clipping. */
 #define SDL_VOICE_VOLUME 51 /* of SDL_MIX_MAXVOLUME's 128: -8 dB */
 
+/* On SDL's audio thread: the mixer's critical section guards the ix sounds,
+   the music's mutex the OriginFX music, and the device lock the voice line. */
 static void SdlAudioCallback(void *userData, Uint8 *stream, int bytes)
 {
     (void)userData;

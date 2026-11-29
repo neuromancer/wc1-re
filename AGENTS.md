@@ -115,6 +115,25 @@ structure. Port files may be split, merged and moved freely.
 - A launcher option is defined once, in `platform/options.c`: its settings key,
   its field in `SdlLauncherOptions`, its values and its command line.
 
+### Threads
+
+Everything runs on the main thread except these:
+
+- **WC1's audio callback** (`SdlAudioCallback`, `audio/audio.c`), on SDL's audio
+  thread, holds the original mixer's critical section and mixes the ix sounds,
+  the OriginFX music and the voice line. The music and its AdLib and MT-32
+  synthesizers are shared under `g_pSdlDosMusicMutex` (`audio/music.c`), the
+  voice line under the audio device's lock.
+- **The ix playback thread** (`ix_mixer_thread_proc`, through the `CreateThread`
+  stand-in in `platform/thread.c`) only opens and closes that audio device.
+- **The frame timer** (`platform/timer.c`), on SDL's timer thread, runs the
+  original `FrameTimerCallback`, which clears `bFrameTickPendingFlag`.
+- **FM Towns audio** (`TownsMix`, `game/fmtowns.c`) and **SWC audio**
+  (`SwcMixSound`, `swc/swc_sound.c`) mix their own channels and music; the game
+  changes them under their audio device's lock.
+
+New state that one of these reads needs the same lock as its neighbours.
+
 ## Comments
 
 Keep comments clean and lean, as ScummVM does. This holds for port files and for

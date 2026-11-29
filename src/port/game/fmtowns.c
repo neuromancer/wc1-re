@@ -159,6 +159,8 @@ static int TownsLoadSample(const char *name, TownsSample *sample)
     return result;
 }
 
+/* On SDL's audio thread; the game changes the CD ring and the channels under
+   the device lock. */
 static void TownsMix(void *unused, Uint8 *stream, int bytes)
 {
     short *output = (short *)stream;
