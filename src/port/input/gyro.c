@@ -16,6 +16,8 @@
 #define SDL_GYRO_SMALL_SPEED 2.0f
 /* A longer gap between readings, in microseconds, is not a turn. */
 #define SDL_GYRO_GAP 50000
+/* SDL reports radians a second. */
+#define SDL_GYRO_DEGREES_PER_RADIAN 57.2957795f
 /* Steps further apart, in milliseconds, are a new flight or a pause: what
    the controller turned in between is dropped. */
 #define SDL_GYRO_STALE 500
@@ -110,9 +112,9 @@ void SdlHandleGyroEvent(const SDL_ControllerSensorEvent *event)
     if (gap == 0 || gap > SDL_GYRO_GAP)
         return;
     elapsed = (float)gap / 1000000.0f;
-    /* SDL's radians a second, up and to the left positive. */
+    /* Up and to the left are positive. */
     for (axis = 0; axis < 2; axis++)
-        rate[axis] = event->data[axis] * (float)(180.0 / M_PI);
+        rate[axis] = event->data[axis] * SDL_GYRO_DEGREES_PER_RADIAN;
     SdlTrackGyroOffset(gyro, rate, elapsed);
     for (axis = 0; axis < 2; axis++)
         rate[axis] -= gyro->offset[axis];
