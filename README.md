@@ -44,6 +44,12 @@ HUD text.
 | [![A Super Wing Commander cockpit with a Salthi in the sights](screenshots/swc-cockpit.png)](screenshots/swc-cockpit.png) | [![A Super Wing Commander dogfight seen from the chase camera](screenshots/swc-chase-camera.png)](screenshots/swc-chase-camera.png) |
 | --- | --- |
 
+<h3 align="center">Launcher</h3>
+
+<p align="center">
+  <a href="screenshots/launcher-joystick.png"><img src="screenshots/launcher-joystick.png" width="600" alt="The launcher's Joystick tab, showing what each gamepad control does"></a>
+</p>
+
 ## Download and play
 
 Get the package for your platform from
