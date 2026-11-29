@@ -259,13 +259,13 @@ version in a room on the live lobby server.
 
 `make modern-web` builds the port for the browser with
 [Emscripten](https://emscripten.org/) (`emcc` on `PATH`), co-op always in
-it, as `out-web/wc1re.js` and `wc1re.wasm`.
-[dosbox3d's page](https://fireflyk64.github.io/dosbox/) runs it for the
-Kilrathi Saga, which GOG's *Wing Commander: 35th Anniversary Edition*
-installer holds beside the DOS game: the page unpacks it, and its rooms and
-public lobby are the ones the native port meets in, so browser pilots in
-wc1-re, browser pilots in DOSBox and native pilots fly together. dosbox3d's `scripts/build-web.sh`
-takes the two files with `WC1RE_WEB=out-web`.
+it, and its page: a site in `out-web/site` to serve as it is. The page is
+[dosbox3d's](https://fireflyk64.github.io/dosbox/) (wc1-re-mp's `web/page`,
+made by its `bin/sync-wcnet.py`), cut to this game: the player drops GOG's
+installer of *Wing Commander: 35th Anniversary Edition* (the Kilrathi Saga in
+it) or of *Wing Commander - Legacy Edition*, or a zip of the game's folder,
+and nothing leaves the browser. Its rooms and public lobby are the ones the
+native port and dosbox3d's page meet in, so their pilots fly together.
 
 On Debian and Ubuntu, the packages are:
 
