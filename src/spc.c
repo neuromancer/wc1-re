@@ -1330,7 +1330,12 @@ unsigned int animate_object(short obj)
         awObjectScales[effect] =
             awObjectScales[obj];
         if (RandomInRange(0, 3) == 0)
+#ifdef SDL_PORT
+            /* The function takes three; WebAssembly traps a fourth. */
+            PlaySfxWaveFileByNumber(SOUND_SPARKS, obj, 0);
+#else
             PlaySfxWaveFileByNumber(SOUND_SPARKS, obj, 0, 0);
+#endif
         break;
     }
     return 0;
@@ -1518,7 +1523,11 @@ int object_collision(short obj)
                  aeObjectClass[partner] == OBJECT_CLASS_SHIP ||
                  aeObjectClass[partner] == OBJECT_CLASS_CAPITAL_SHIP) &&
                 acLastCollisionObjects[objectIndex] != partner) {
+#ifdef SDL_PORT
+                PlaySfxWaveFileByNumber(SOUND_COLLISION, obj, 0);
+#else
                 PlaySfxWaveFileByNumber(SOUND_COLLISION, obj, 0, 0);
+#endif
                 acLastCollisionObjects[partner] =
                     obj;
                 acLastCollisionObjects[objectIndex] =
