@@ -129,6 +129,16 @@ else
     test -f "$stage_dir/liblzo2-2.dll"
 fi
 
+# sdl2-compat, which some distributions ship as SDL2, loads SDL3 at run time
+# and would leave the package without it.
+for library in "$stage_dir"/SDL2.dll "$stage_dir"/libSDL2*; do
+    test -e "$library" || continue
+    if grep -aqE 'SDL2COMPAT|SDL3\.dll|libSDL3\.' "$library"; then
+        echo "$(basename "$library") is sdl2-compat, which needs SDL3; package SDL2 itself." >&2
+        exit 1
+    fi
+done
+
 (
     cd "$stage_dir"
     zip -9 -r "../${archive}.zip" .

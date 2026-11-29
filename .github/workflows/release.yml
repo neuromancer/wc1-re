@@ -107,14 +107,11 @@ jobs:
         run: |
           brew install cmake pkg-config
           echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
-          if [[ "${{ matrix.architecture }}" == arm64 ]]; then
-            deps_prefix="$RUNNER_TEMP/wc1-macos-deps"
-            packaging/build-macos-deps.sh "$deps_prefix"
-            echo "$deps_prefix/bin" >> "$GITHUB_PATH"
-            echo "PKG_CONFIG_PATH=$deps_prefix/lib/pkgconfig" >> "$GITHUB_ENV"
-          else
-            brew install lzo sdl2
-          fi
+          # Homebrew's sdl2 is sdl2-compat, which needs SDL3 at run time.
+          deps_prefix="$RUNNER_TEMP/wc1-macos-deps"
+          packaging/build-macos-deps.sh "$deps_prefix"
+          echo "$deps_prefix/bin" >> "$GITHUB_PATH"
+          echo "PKG_CONFIG_PATH=$deps_prefix/lib/pkgconfig" >> "$GITHUB_ENV"
       - name: Install macOS packaging tools
         if: matrix.platform == 'macos'
         run: |
@@ -250,7 +247,9 @@ jobs:
             mingw-w64-clang-x86_64-ntldd
             mingw-w64-clang-x86_64-pkgconf
             mingw-w64-clang-x86_64-rust
-            mingw-w64-clang-x86_64-SDL2
+      - name: Build SDL2
+        shell: msys2 {0}
+        run: packaging/build-windows-deps.sh
       - name: Install NSIS packaging tools
         shell: pwsh
         run: |
