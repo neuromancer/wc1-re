@@ -32,6 +32,8 @@ static int nNetLobbyMission;
 static int bNetLobbyStarted;
 static int bNetLobbyStartSent;
 static int bNetLobbyFlying;
+static char szNetLobbyRoom[80];
+static char szNetHallError[256];
 
 #ifdef SDL_NET_LOBBY
 static wclobby_t *pNetLobbyRoom;
@@ -86,7 +88,128 @@ int SdlNetLobbyStarted(int *series, int *mission)
     return 1;
 }
 
+void SdlNetLobbyNewCode(char *code, size_t size)
+{
+    SDL_snprintf(code, size, "WC1-%04u", (unsigned)(SDL_GetPerformanceCounter() % 10000));
+}
+
+const char *SdlNetHallError(void)
+{
+    return szNetHallError;
+}
+
 #ifdef SDL_NET_LOBBY
+
+static wclobby_hall_t *pNetHall;
+
+/* The room's free seats, 0 when it has none or this pilot is in none. */
+static int NetLobbyFreeSeats(void)
+{
+    int seat;
+    int taken = 0;
+
+    if (pNetLobbyRoom == NULL)
+        return 0;
+    for (seat = 0; seat < nNetLobbySize && seat < SDL_NET_LOBBY_SEATS; seat++)
+        if (seat == nNetLobbySelf || astNetLobbySeats[seat].present)
+            taken++;
+    return nNetLobbySize > taken ? nNetLobbySize - taken : 0;
+}
+
+int SdlNetHallEnter(const char *name)
+{
+    const char *server = getenv("WCLOBBY");
+
+    if (pNetHall != NULL)
+        return 1;
+    szNetHallError[0] = '\0';
+    pNetHall = wclobby_hall_enter(server != NULL && *server != '\0' ? server
+                                                                   : "https://pqrstuvw.xyz/lobbylink",
+                                  getenv("WCLOBBY_ORIGIN"), getenv("WCHALL"),
+                                  name != NULL && *name != '\0' ? name : "Pilot", "WC1",
+                                  szNetHallError, sizeof(szNetHallError));
+    if (pNetHall == NULL)
+        SdlNetLog(0, "cannot enter the public lobby: %s", szNetHallError);
+    return pNetHall != NULL;
+}
+
+int SdlNetHallIn(void)
+{
+    return pNetHall != NULL;
+}
+
+void SdlNetHallLeave(void)
+{
+    if (pNetHall == NULL)
+        return;
+    wclobby_hall_leave(pNetHall);
+    pNetHall = NULL;
+}
+
+int SdlNetHallPilots(void)
+{
+    return pNetHall != NULL ? wclobby_hall_pilots(pNetHall) : 0;
+}
+
+int SdlNetHallSay(const char *text)
+{
+    return pNetHall != NULL ? wclobby_hall_say(pNetHall, text) : SDL_NET_HALL_OUT;
+}
+
+int SdlNetHallTakeLine(char *line, size_t size)
+{
+    return pNetHall != NULL && wclobby_hall_take_line(pNetHall, line, size) == 1;
+}
+
+/* As a page's offer: "WC1-4821 series 2 mission 1, 1 seat free". */
+int SdlNetHallAdvertise(void)
+{
+    char offer[96];
+    char mission[32];
+    int free = NetLobbyFreeSeats();
+
+    if (pNetHall == NULL)
+        return SDL_NET_HALL_OUT;
+    if (free <= 0)
+        return SDL_NET_HALL_NO_ROOM;
+    if (nNetLobbySeries > 0)
+        SDL_snprintf(mission, sizeof(mission), "series %d mission %d", nNetLobbySeries,
+                     nNetLobbyMission + 1);
+    else
+        SDL_strlcpy(mission, "the campaign", sizeof(mission));
+    SDL_snprintf(offer, sizeof(offer), "%s %s, %d seat%s free", szNetLobbyRoom, mission, free,
+                 free == 1 ? "" : "s");
+    return wclobby_hall_say(pNetHall, offer);
+}
+
+void SdlNetHallPoll(void)
+{
+    int free = NetLobbyFreeSeats();
+
+    if (pNetHall == NULL)
+        return;
+    wclobby_hall_set_room(pNetHall, free > 0 ? szNetLobbyRoom : NULL, "wc1", free);
+}
+
+void SdlNetHallAskRooms(void)
+{
+    if (pNetHall != NULL)
+        wclobby_hall_ask_rooms(pNetHall);
+}
+
+/* Rooms of WC1 only: a page's of another game is no place for this one. */
+int SdlNetHallTakeRoom(char *code, size_t size, int *freeSeats)
+{
+    char game[32];
+    int got;
+
+    if (pNetHall == NULL)
+        return -1;
+    while ((got = wclobby_hall_take_room(pNetHall, code, size, game, sizeof(game), freeSeats)) == 1)
+        if (SDL_strcasecmp(game, "wc1") == 0)
+            return 1;
+    return got;
+}
 
 /* The value of a key in a flat JSON object: its text, unquoted. */
 static const char *NetJsonFind(const char *json, const char *key)
@@ -268,6 +391,7 @@ int SdlNetLobbyJoin(const char *room, const char *name)
         return 0;
     }
     SDL_strlcpy(szNetLobbyName, name != NULL && *name != '\0' ? name : "Pilot", sizeof(szNetLobbyName));
+    SDL_strlcpy(szNetLobbyRoom, room, sizeof(szNetLobbyRoom));
     nNetLobbySelf = wclobby_self_id(pNetLobbyRoom);
     nNetLobbySize = wclobby_max_players(pNetLobbyRoom);
     memset(astNetLobbySeats, 0, sizeof(astNetLobbySeats));
@@ -509,6 +633,61 @@ void SdlNetLobbyStart(void)
 void SdlNetLobbySetFlying(int flying)
 {
     bNetLobbyFlying = flying;
+}
+
+int SdlNetHallEnter(const char *name)
+{
+    (void)name;
+    SDL_strlcpy(szNetHallError, "this build has no multiplayer rooms", sizeof(szNetHallError));
+    return 0;
+}
+
+int SdlNetHallIn(void)
+{
+    return 0;
+}
+
+void SdlNetHallLeave(void)
+{
+}
+
+int SdlNetHallPilots(void)
+{
+    return 0;
+}
+
+int SdlNetHallSay(const char *text)
+{
+    (void)text;
+    return SDL_NET_HALL_OUT;
+}
+
+int SdlNetHallTakeLine(char *line, size_t size)
+{
+    (void)line;
+    (void)size;
+    return 0;
+}
+
+int SdlNetHallAdvertise(void)
+{
+    return SDL_NET_HALL_OUT;
+}
+
+void SdlNetHallPoll(void)
+{
+}
+
+void SdlNetHallAskRooms(void)
+{
+}
+
+int SdlNetHallTakeRoom(char *code, size_t size, int *freeSeats)
+{
+    (void)code;
+    (void)size;
+    (void)freeSeats;
+    return -1;
 }
 
 #endif

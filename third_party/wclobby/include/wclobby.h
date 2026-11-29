@@ -123,6 +123,60 @@ void wclobby_hangup(wclobby_t *h, uint16_t player, uint32_t gen);
  * A native lobby sends its own with wclobby_send. */
 int wclobby_recv_page(wclobby_t *h, int32_t timeout_ms, uint16_t *from_out, wclobby_buf_t *out);
 
+/*
+ *  The browser page's public lobby (web/hall.js), where pilots who do not
+ *  know each other meet: a seat in the first of WC-LOBBY, WC-LOBBY0, ... with
+ *  one free, a link to every pilot there, and the page's rules for chat
+ *  (lines of at most 60 characters, no links, no profanity; two lines, then
+ *  one a second, one every ten seconds from eight pilots up).  It has its own
+ *  thread; only wclobby_hall_enter waits.
+ *
+ *  A room code said in a line is a link on the pages when it is a game's
+ *  prefix, a hyphen and [A-Za-z0-9_-] (WC1-4821; the prefixes are
+ *  web/chatfilter.js's GAME_TAGS, and "WC").  The page's own offer reads
+ *  "WC1-4821 Gimle 2, 1 seat free".
+ */
+typedef struct wclobby_hall wclobby_hall_t;
+
+/* Takes a seat in the lobby `hall_code` (NULL: the public row, WC-LOBBY) as
+ * `name` (the pages show "Pilot N" for one that breaks the rules) with the
+ * game's tag ("WC1").  `origin` as in wclobby_options_t.  Blocks until in;
+ * NULL on failure, with "<code>: <message>" in err. */
+wclobby_hall_t *wclobby_hall_enter(const char *server, const char *origin, const char *hall_code,
+                                   const char *name, const char *game_tag, char *err, size_t err_len);
+/* Gives the seat back and frees the handle. */
+void wclobby_hall_leave(wclobby_hall_t *h);
+
+/* The room this pilot sits in, given to a pilot who looks for an open game
+ * while it has a free seat: its code, the page's id of the game ("wc1": a
+ * page joins only a game it has files for) and its free seats.  NULL code:
+ * none (or a private one). */
+void wclobby_hall_set_room(wclobby_hall_t *h, const char *code, const char *game, int free_seats);
+
+enum {
+    WCLOBBY_HALL_SENT = 0,
+    WCLOBBY_HALL_OUT = -1,   /* not in the lobby */
+    WCLOBBY_HALL_WAIT = -2,  /* too soon after the last lines: try again later */
+    WCLOBBY_HALL_RULES = -3  /* empty, too long, a link or profanity */
+};
+/* Says a line in the lobby. */
+int wclobby_hall_say(wclobby_hall_t *h, const char *text);
+
+/* The next line to show: chat ("NAME: text", this pilot's own too), and
+ * pilots who came and went.  1 with one (cut to fit; 256 bytes always do),
+ * 0 with none. */
+int wclobby_hall_take_line(wclobby_hall_t *h, char *line, size_t size);
+
+/* Pilots in the lobby, this one included; 0 when not in it. */
+int wclobby_hall_pilots(wclobby_hall_t *h);
+
+/* "Join open game": asks every pilot here for a room with a free seat.  The
+ * answers come within about ten seconds: take_room gives each (1), 0 while
+ * more may come, -1 once the question is over. */
+void wclobby_hall_ask_rooms(wclobby_hall_t *h);
+int wclobby_hall_take_room(wclobby_hall_t *h, char *code, size_t code_size, char *game, size_t game_size,
+                           int *free_seats);
+
 #ifdef __cplusplus
 }
 #endif

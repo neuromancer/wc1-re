@@ -45,6 +45,32 @@ void SdlNetLobbyStart(void);
  * barracks). */
 int SdlNetLobbyStarted(int *series, int *mission);
 void SdlNetLobbySetFlying(int flying);
+/* A room code the browser pages show as a link: "WC1-" and four digits. */
+void SdlNetLobbyNewCode(char *code, size_t size);
+
+/* The pages' public lobby, where pilots who do not know each other meet:
+ * its chat, the room advertised, and "Join open game". */
+#define SDL_NET_HALL_SENT 0
+#define SDL_NET_HALL_OUT (-1)
+#define SDL_NET_HALL_WAIT (-2)
+#define SDL_NET_HALL_RULES (-3)
+#define SDL_NET_HALL_NO_ROOM (-4)
+/* Blocks until in; 0 with SdlNetHallError's reason. */
+int SdlNetHallEnter(const char *name);
+const char *SdlNetHallError(void);
+int SdlNetHallIn(void);
+void SdlNetHallLeave(void);
+int SdlNetHallPilots(void);
+/* A line in the lobby: SDL_NET_HALL_SENT, or why not. */
+int SdlNetHallSay(const char *text);
+int SdlNetHallTakeLine(char *line, size_t size);
+/* Says this pilot's room, its mission and its free seats. */
+int SdlNetHallAdvertise(void);
+/* Keeps the room offered to those who look for an open game. */
+void SdlNetHallPoll(void);
+void SdlNetHallAskRooms(void);
+/* An open WC1 room: 1 with one, 0 while answers may come, -1 when over. */
+int SdlNetHallTakeRoom(char *code, size_t size, int *freeSeats);
 
 #ifdef __cplusplus
 }

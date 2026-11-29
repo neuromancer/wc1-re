@@ -2641,6 +2641,7 @@ void SdlNetTick(void)
         char line[160];
 
         SdlNetLobbyPoll();
+        SdlNetHallPoll();
         while (SdlNetLobbyTakeLine(line, sizeof(line)))
             if (bNetInFlight)
                 SdlNetShowChat(NULL, line, -1);

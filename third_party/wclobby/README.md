@@ -57,6 +57,14 @@ changes when the link comes up or dies and when either side hangs up
 generation, which is how the game's connect/accept flow — and reconnects
 after a dropped session — map onto a link that stays up.
 
+The browser page's public lobby (`web/hall.js`) is in here too, for a
+native game to sit in it beside the pages: `wclobby_hall_*` in the header,
+`src/hall.rs`. It is a connection of its own, as on the page: one text
+DataChannel to every pilot in the lobby, the direct path first and the relay
+only when that fails, and the page's chat rules (`src/chatfilter.rs`, a port
+of `web/chatfilter.js`). Two Rust static libraries cannot be linked into one
+program, which is why it is not a crate of its own.
+
 Beside the reliable messages there is lobbylink's best-effort DataChannel
 (unordered, no retransmit): `wclobby_send_best_effort` hands one datagram
 of up to 16000 bytes to the net thread, which drops it when the channel is
@@ -86,3 +94,12 @@ that long after the exchange and then checks that the link (and, with
 the keepalive, the signaling connection) survived; `--client-server URL`
 joins the client through another URL, e.g. a `socat` relay you can kill
 to cut only its signaling connection mid-session.
+
+`ctest/hall.sh` puts `ctest/hall_test` (a native pilot taking commands on
+stdin) and the browser page in one lobby with Playwright: the roster, chat
+both ways under the rules, an offer's room code as a link, the page's "Join
+open game" joining the native pilot's room, and the native question finding
+the page's. It uses a local lobby server and `web/dist`; `ctest/hall.sh live`
+uses the public server and the live page, in a lobby of its own (never
+`WC-LOBBY`). Both need `GAME_FILE` (Wing Commander's GOG installer, for the
+page) and `PLAYWRIGHT_DIR`.

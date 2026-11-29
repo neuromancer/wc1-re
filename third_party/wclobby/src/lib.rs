@@ -25,6 +25,9 @@ use p2p_lobby_client::{
     ConnectOptions, CreateOptions, Event, MessageKind, P2PGame, PlayerLeftReason,
 };
 
+mod chatfilter;
+mod hall;
+
 const LOG_ERROR: c_int = 0;
 const LOG_INFO: c_int = 1;
 const LOG_EVENT: c_int = 2;
