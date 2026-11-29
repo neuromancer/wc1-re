@@ -660,6 +660,8 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/input/gyro.c \
 	src/port/input/joystick.c \
 	src/port/input/keymap.c \
+	src/port/input/pad_controls.c \
+	src/port/input/rumble.c \
 	src/port/audio/mt32.c \
 	src/port/audio/music.c \
 	src/port/graphics/video.c

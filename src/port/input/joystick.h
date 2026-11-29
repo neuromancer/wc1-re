@@ -1,4 +1,5 @@
-/* Joysticks and gamepads (joystick.c). */
+/* Joysticks and gamepads (joystick.c); the Custom mode's bindings are in
+ * pad_controls.h, rumble in rumble.h. */
 #ifndef SDL_PORT_JOYSTICK_H
 #define SDL_PORT_JOYSTICK_H
 
@@ -17,13 +18,6 @@ BOOL SdlReadJoystickAxisRange(unsigned int device,
 int SdlSetJoystickMode(const char *name);
 int SdlSetJoystickSource(int source);
 int SdlSetJoystickAxesMode(const char *name);
-/* The Custom joystick mode's "control=function" lines (src/port/input/pad_bindings.h),
- * after the axis layout, whose bindings are the defaults. */
-void SdlSetPadBindings(const char *bindings);
-/* get_player_input: the Custom mode takes the left stick's steps in flight. */
-void SdlTakeFlightStickSample(void);
-/* The keys the Custom mode's held buttons hold in flight, given the keys that are. */
-const Uint8 *SdlPadKeyboardState(const Uint8 *keys);
 struct InputDeviceSample;
 /* The joystick dead zone, a percentage of travel (src/port/input/joystick_calibration.h). */
 int SdlSetJoystickDeadZone(int percent);
@@ -45,12 +39,8 @@ void SdlSetJoystickRetryMode(int enabled);
 int SdlReadSwcJoystickFlightSample(struct InputDeviceSample *sample);
 void SdlTranslateSwcJoystickEvent(SDL_Event *event, int flight);
 void SdlEnableJoystickDebug(void);
-void SdlEnableJoystickRumble(void);
 void SdlLogJoystickEvent(const SDL_Event *event);
 int SdlGetCommunicationMenuSelection(void);
-void SdlQueueJoystickWeaponRumble(int weaponType);
-void SdlQueueJoystickDamageRumble(int damage);
-void SdlQueueJoystickCollisionRumble(int collisionSpeed);
 void SdlApplyJoystickFlightControls(void);
 /* The controllers' gyroscopes, for gyro aiming in flight; spaceflight's end
    turns them off. */

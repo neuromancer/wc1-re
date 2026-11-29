@@ -103,6 +103,8 @@ structure. Port files may be split, merged and moved freely.
   state. `include/wc1sdl.h` includes these headers for the original files;
   `platform/win32.h` holds the Win32 types and functions the game uses, and
   `game/original_globals.h` the original units' globals the port shares.
+  Files split from one share functions, not state, through an `_internal.h`
+  header (`graphics/video_internal.h`, `input/joystick_internal.h`).
 - A header compiles on its own: it includes what it uses and forward-declares
   the game's structs.
 - Names: keep existing names. New port functions take the `Sdl` prefix and

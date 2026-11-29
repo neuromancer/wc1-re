@@ -21,6 +21,8 @@
 #include "graphics/interpolation.h"
 #include "graphics/video_state.h"
 #include "input/joystick.h"
+#include "input/pad_controls.h"
+#include "input/rumble.h"
 #include "input/gyro.h"
 #include "swc/swc_options.h"
 #include "input/keymap.h"

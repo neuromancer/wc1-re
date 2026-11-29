@@ -1,40 +1,10 @@
+/* Joysticks and gamepads: the devices in the game's two joystick slots, the
+ * joystick modes, and their buttons, hats and axes in flight and elsewhere.
+ * The Custom mode's bindings are in pad_controls.c, rumble in rumble.c. */
 #include "wc1.h"
 #include "joystick_calibration.h"
-#include "keymap_actions.h"
+#include "joystick_internal.h"
 #include "pad_bindings.h"
-
-typedef struct SdlJoystickDevice {
-    SDL_GameController *controller;
-    SDL_Joystick *joystick;
-    SDL_JoystickID instanceId;
-    Uint8 hatState;
-    /* A raw joystick's second hat, which only the Custom mode reads. */
-    Uint8 secondHatState;
-    /* Mapped controllers' analog triggers, as pressed buttons: bit 0 LT,
-       bit 1 RT. Polling and events latch them separately. */
-    Uint8 triggersHeld;
-    Uint8 triggersPressed;
-    int rumbleSupport; /* -1 unavailable, 0 untested, 1 available */
-} SdlJoystickDevice;
-
-typedef enum SdlJoystickMode {
-    SDL_PORT_JOYSTICK_ORIGINAL,
-    SDL_PORT_JOYSTICK_FOUR_BUTTON_TWO_AXIS,
-    SDL_PORT_JOYSTICK_FOUR_BUTTON_FOUR_AXIS,
-    /* The player's own bindings (pad_bindings.h) in WC1; SWC keeps the
-       four-button, four-axis layout. */
-    SDL_PORT_JOYSTICK_CUSTOM
-} SdlJoystickMode;
-
-typedef enum SdlJoystickAxesMode {
-    SDL_PORT_JOYSTICK_AXES_TWIN_STICK_ROLL,
-    SDL_PORT_JOYSTICK_AXES_TWIN_STICK_YAW,
-    SDL_PORT_JOYSTICK_AXES_HOTAS_YAW,
-    SDL_PORT_JOYSTICK_AXES_HOTAS_ROLL,
-    SDL_PORT_JOYSTICK_AXES_LINEAR_THROTTLE,
-    SDL_PORT_JOYSTICK_AXES_RUDDER_YAW,
-    SDL_PORT_JOYSTICK_AXES_RUDDER_ROLL
-} SdlJoystickAxesMode;
 
 typedef enum SdlJoystickButton {
     SDL_PORT_JOYSTICK_BUTTON_A,
@@ -58,17 +28,12 @@ typedef enum SdlJoystickButton {
 static SdlJoystickDevice g_aSdlJoystickDevices[2];
 static int g_bSdlJoystickDebug;
 static int g_bSdlJoystickInputStarted;
-static int g_bSdlJoystickRumbleEnabled;
 static int g_bSdlJoystickSpaceflightActive;
 /* Gyro aiming's sensors stream only in flight. */
 static int g_bSdlJoystickGyros;
 static int joystickRetryMode;
 static int g_bSdlTwoAxisModifierActive;
 static int g_nSdlCommunicationMenuSelection;
-static int g_nSdlRumblingJoystick = -1;
-static Uint16 g_wSdlRumbleLow;
-static Uint16 g_wSdlRumbleHigh;
-static Uint32 g_dwSdlRumbleDeadline;
 static SdlJoystickMode g_eSdlJoystickMode;
 /* A preset mode's source, the Steam Deck or the Steam Controller; Automatic
  * in the other modes. */
@@ -78,71 +43,42 @@ static SdlJoystickAxesMode g_eSdlJoystickAxesMode;
 static int g_nSdlJoystickDeadZone = SDL_JOYSTICK_DEAD_ZONE_ORIGINAL;
 static int g_bSdlJoystickMouseTurning;
 
-/* The Custom mode's bindings: a flight key's action, a special function or
- * an axis function for each control of pad_bindings.h. */
-typedef enum SdlPadFunctionKind {
-    SDL_PAD_UNBOUND,
-    SDL_PAD_KEY,
-    SDL_PAD_CYCLE_VIEWS,
-    SDL_PAD_ROLL_AND_SPEED,
-    SDL_PAD_AXIS
-} SdlPadFunctionKind;
-
-/* g_apszSdlPadAxisFunctions' order. */
-typedef enum SdlPadAxisFunction {
-    SDL_PAD_PITCH,
-    SDL_PAD_YAW,
-    SDL_PAD_ROLL,
-    SDL_PAD_SPEED,
-    SDL_PAD_THROTTLE
-} SdlPadAxisFunction;
-
-typedef struct SdlPadBinding {
-    SdlPadFunctionKind kind;
-    /* The action's index in g_aSdlPadActions, or the SdlPadAxisFunction. */
-    int value;
-    /* 1, or -1 for a reversed axis. */
-    int sign;
-} SdlPadBinding;
-
-/* The flight keys' actions (keymap_actions.h), with the key and modifier
- * that the game's own handler reads. */
-typedef struct SdlPadAction {
-    const char *id;
-    SDL_Scancode key;
-    Uint16 modifier;
-} SdlPadAction;
-
-#define SDL_PAD_ACTION(id, key, modifier, ...) {id, key, modifier},
-static const SdlPadAction g_aSdlPadActions[] = {
-    SDL_KEYMAP_ACTION_LIST(SDL_PAD_ACTION)
-};
-#undef SDL_PAD_ACTION
-
-#define SDL_PAD_ACTIONS \
-    ((int)(sizeof(g_aSdlPadActions) / sizeof(g_aSdlPadActions[0])))
-
-/* A button held on a speed key repeats it, as a held key repeats, with the
- * delay and rate of the mouse buttons' keys (src/port/input/events.c). */
-#define SDL_PAD_KEY_DELAY 250
-#define SDL_PAD_KEY_REPEAT 33
-
-static SdlPadBinding g_aSdlPadBindings[SDL_PAD_CONTROLS];
-/* The guns fire and the afterburner burns while their buttons are held, as
- * the joystick's first button and the WCAT layouts' X do. */
-static int g_nSdlPadFireGuns = -1;
-static int g_nSdlPadAfterburner = -1;
-/* Frames for which a pressed button's key stays held even if it was let go
- * at once, so that the game reads the key's modifier with the press. */
-static Uint8 g_abSdlPadLatches[SDL_PAD_CONTROLS];
-static Uint32 g_adwSdlPadRepeats[SDL_PAD_CONTROLS];
-/* The left stick's steps, which the bindings take over from the game. */
-static int g_nSdlPadStickX;
-static int g_nSdlPadStickY;
-/* The pitch, yaw and roll that the axes gave in the last frame. */
-static int g_anSdlPadTurns[3];
-
 static void SdlCloseJoystick(SdlJoystickDevice *device);
+
+SdlJoystickDevice *SdlJoystickInSlot(int slot)
+{
+    return &g_aSdlJoystickDevices[slot];
+}
+
+SdlJoystickMode SdlJoystickModeSetting(void)
+{
+    return g_eSdlJoystickMode;
+}
+
+SdlJoystickAxesMode SdlJoystickAxesSetting(void)
+{
+    return g_eSdlJoystickAxesMode;
+}
+
+int SdlPadPreset(void)
+{
+    return g_nSdlPadPreset;
+}
+
+int SdlPadChosenSource(void)
+{
+    return g_nSdlJoystickSource;
+}
+
+int SdlJoystickDebugging(void)
+{
+    return g_bSdlJoystickDebug;
+}
+
+int SdlJoystickInFlight(void)
+{
+    return g_bSdlJoystickSpaceflightActive;
+}
 
 int SdlSetJoystickDeadZone(int percent)
 {
@@ -217,8 +153,7 @@ void SdlShapeJoystickDeadZone(InputDeviceSample *sample)
     sample->y = SdlShapeJoystickPosition(&axis, sample->y, g_nSdlJoystickDeadZone);
 }
 
-/* The Custom mode's source, or a preset mode's. */
-static int SdlPadSource(void)
+int SdlPadSource(void)
 {
     return g_nSdlPadPreset != SDL_PAD_SOURCE_AUTO ? g_nSdlPadPreset : g_nSdlJoystickSource;
 }
@@ -310,116 +245,6 @@ int SdlSetJoystickAxesMode(const char *name)
     return 1;
 }
 
-static int SdlPadNameIs(const char *name, size_t length, const char *expected)
-{
-    return strlen(expected) == length && memcmp(name, expected, length) == 0;
-}
-
-static int SdlFindPadAction(const char *name, size_t length)
-{
-    int action;
-
-    for (action = 0; action < SDL_PAD_ACTIONS; action++) {
-        if (SdlPadNameIs(name, length, g_aSdlPadActions[action].id))
-            return action;
-    }
-    return -1;
-}
-
-/* Reads one function for a control; 0 when the control cannot take it. */
-static int SdlParsePadFunction(int control, const char *name, size_t length,
-                               SdlPadBinding *binding)
-{
-    int index;
-
-    binding->kind = SDL_PAD_UNBOUND;
-    binding->value = 0;
-    binding->sign = 1;
-    if (length == 0)
-        return 1;
-    if (SdlPadControlTakesAxis(control)) {
-        const char *axis = name;
-        size_t axisLength = length;
-        int sign = 1;
-
-        if (*axis == '-') {
-            sign = -1;
-            axis++;
-            axisLength--;
-        }
-        for (index = 0; index < SDL_PAD_AXIS_FUNCTIONS; index++) {
-            if (SdlPadNameIs(axis, axisLength, g_apszSdlPadAxisFunctions[index])) {
-                binding->kind = SDL_PAD_AXIS;
-                binding->value = index;
-                binding->sign = sign;
-                return 1;
-            }
-        }
-    }
-    if (!SdlPadControlTakesButton(control))
-        return 0;
-    if (SdlPadNameIs(name, length, "cycle-views")) {
-        binding->kind = SDL_PAD_CYCLE_VIEWS;
-        return 1;
-    }
-    if (SdlPadNameIs(name, length, "roll-and-speed")) {
-        binding->kind = SDL_PAD_ROLL_AND_SPEED;
-        return 1;
-    }
-    index = SdlFindPadAction(name, length);
-    if (index < 0)
-        return 0;
-    binding->kind = SDL_PAD_KEY;
-    binding->value = index;
-    return 1;
-}
-
-/* The Custom mode's "control=function" lines over its defaults for the axis
- * layout, so the axis layout must be set first. */
-void SdlSetPadBindings(const char *text)
-{
-    const char *line = g_nSdlPadPreset != SDL_PAD_SOURCE_AUTO ? NULL : text;
-    int source = SdlPadSource();
-    int presetSource = source == SDL_PAD_SOURCE_STEAM_DECK ||
-        source == SDL_PAD_SOURCE_STEAM_CONTROLLER;
-    int control;
-
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-        const char *name = (g_nSdlPadPreset != SDL_PAD_SOURCE_AUTO ||
-            (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM && presetSource &&
-             control < SDL_PAD_GAMEPAD_CONTROLS))
-            ? SdlPresetPadFunction(source, control)
-            : SdlDefaultPadFunction(control, g_eSdlJoystickAxesMode);
-
-        SdlParsePadFunction(control, name, strlen(name), &g_aSdlPadBindings[control]);
-    }
-    while (line != NULL && *line != '\0') {
-        const char *end = strchr(line, '\n');
-        size_t length = end != NULL ? (size_t)(end - line) : strlen(line);
-        const char *separator = memchr(line, '=', length);
-
-        if (separator != NULL) {
-            size_t nameLength = (size_t)(separator - line);
-            size_t valueLength = length - nameLength - 1;
-            SdlPadBinding binding;
-
-            for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-                if (SdlPadNameIs(line, nameLength, g_apszSdlPadControls[control]))
-                    break;
-            }
-            if (control < SDL_PAD_CONTROLS &&
-                SdlParsePadFunction(control, separator + 1, valueLength, &binding))
-                g_aSdlPadBindings[control] = binding;
-            else
-                fprintf(stderr, "Ignoring the game controller binding \"%.*s\".\n",
-                        (int)length, line);
-        }
-        line = end != NULL ? end + 1 : NULL;
-    }
-    g_nSdlPadFireGuns = SdlFindPadAction("fire-guns", strlen("fire-guns"));
-    g_nSdlPadAfterburner = SdlFindPadAction("afterburner", strlen("afterburner"));
-}
-
 void SdlEnableJoystickDebug(void)
 {
     g_bSdlJoystickDebug = 1;
@@ -428,207 +253,6 @@ void SdlEnableJoystickDebug(void)
 int SdlJoystickHasEnhancedControls(void)
 {
     return g_eSdlJoystickMode != SDL_PORT_JOYSTICK_ORIGINAL;
-}
-
-void SdlEnableJoystickRumble(void)
-{
-    g_bSdlJoystickRumbleEnabled = 1;
-}
-
-static void SdlStopJoystickRumble(void)
-{
-    SdlJoystickDevice *device;
-
-    if (g_nSdlRumblingJoystick < 0 ||
-        g_nSdlRumblingJoystick >= 2)
-        return;
-    device = &g_aSdlJoystickDevices[g_nSdlRumblingJoystick];
-    if (device->joystick != 0 && device->rumbleSupport > 0)
-        SDL_JoystickRumble(device->joystick, 0, 0, 0);
-    g_nSdlRumblingJoystick = -1;
-}
-
-static void SdlSendJoystickRumble(int slot, Uint16 low, Uint16 high)
-{
-    SdlJoystickDevice *device;
-
-    device = &g_aSdlJoystickDevices[slot];
-    if (device->joystick == 0 || device->rumbleSupport < 0)
-        return;
-    /* Brief renewals expire safely if a pause or modal dialog stops updates. */
-    if (SDL_JoystickRumble(device->joystick, low, high, 100) != 0) {
-        device->rumbleSupport = -1;
-        if (g_bSdlJoystickDebug) {
-            printf("SDL joystick slot %d does not support rumble: %s\n",
-                   slot, SDL_GetError());
-            fflush(stdout);
-        }
-        SDL_ClearError();
-        return;
-    }
-    if (device->rumbleSupport == 0 && g_bSdlJoystickDebug) {
-        printf("SDL joystick slot %d rumble enabled\n", slot);
-        fflush(stdout);
-    }
-    device->rumbleSupport = 1;
-    g_nSdlRumblingJoystick = slot;
-}
-
-static void SdlUpdateJoystickRumble(void)
-{
-    Uint16 low;
-    Uint16 high;
-    Uint32 now;
-    int activeSlot;
-
-    if (!g_bSdlJoystickRumbleEnabled)
-        return;
-    activeSlot = nCurrentActiveInputDevice;
-    if (!g_bSdlJoystickSpaceflightActive || activeSlot < 0 ||
-        activeSlot >= 2 ||
-        g_aSdlJoystickDevices[activeSlot].joystick == 0) {
-        SdlStopJoystickRumble();
-        return;
-    }
-    if (g_nSdlRumblingJoystick != -1 &&
-        g_nSdlRumblingJoystick != activeSlot)
-        SdlStopJoystickRumble();
-
-    low = 0;
-    high = 0;
-    if (anShipFuelsTable[0] > 0 &&
-        aeSpecialManeuvers[0] ==
-            SPECIAL_MANEUVER_AFTERBURNER &&
-        asShipAfterburnerTimer[0] > 0) {
-        low = 0x6000;
-        high = 0x3000;
-    }
-
-    now = SDL_GetTicks();
-    if (g_dwSdlRumbleDeadline != 0 &&
-        !SDL_TICKS_PASSED(now, g_dwSdlRumbleDeadline)) {
-        if (low < g_wSdlRumbleLow)
-            low = g_wSdlRumbleLow;
-        if (high < g_wSdlRumbleHigh)
-            high = g_wSdlRumbleHigh;
-    } else {
-        g_wSdlRumbleLow = 0;
-        g_wSdlRumbleHigh = 0;
-        g_dwSdlRumbleDeadline = 0;
-    }
-
-    if (low == 0 && high == 0) {
-        SdlStopJoystickRumble();
-        return;
-    }
-    SdlSendJoystickRumble(activeSlot, low, high);
-}
-
-static void SdlQueueJoystickRumble(Uint16 low, Uint16 high,
-                                      Uint32 duration)
-{
-    Uint32 deadline;
-    Uint32 now;
-
-    if (!g_bSdlJoystickRumbleEnabled)
-        return;
-
-    now = SDL_GetTicks();
-    deadline = now + duration;
-    if (deadline == 0)
-        deadline = 1;
-    if (g_dwSdlRumbleDeadline == 0 ||
-        SDL_TICKS_PASSED(now, g_dwSdlRumbleDeadline)) {
-        g_wSdlRumbleLow = low;
-        g_wSdlRumbleHigh = high;
-        g_dwSdlRumbleDeadline = deadline;
-    } else {
-        if (g_wSdlRumbleLow < low)
-            g_wSdlRumbleLow = low;
-        if (g_wSdlRumbleHigh < high)
-            g_wSdlRumbleHigh = high;
-        if (SDL_TICKS_PASSED(deadline, g_dwSdlRumbleDeadline))
-            g_dwSdlRumbleDeadline = deadline;
-    }
-    SdlUpdateJoystickRumble();
-}
-
-void SdlQueueJoystickWeaponRumble(int weaponType)
-{
-    Uint16 low;
-    Uint16 high;
-    Uint32 duration;
-
-    /* Lasers fire continuously, so feedback here quickly becomes noise. */
-    switch ((enum ObjectType)weaponType) {
-    case OBJECT_TYPE_LASER_CANNON:
-        return;
-    case OBJECT_TYPE_NEUTRON_PARTICLE_GUN:
-        low = 0x6000;
-        high = 0x7800;
-        duration = 75;
-        break;
-    case OBJECT_TYPE_MASS_DRIVER_CANNON:
-    case OBJECT_TYPE_TURRET:
-        low = 0x7800;
-        high = 0x6000;
-        duration = 90;
-        break;
-    case OBJECT_TYPE_DUMB_FIRE_MISSILE:
-        low = 0x9000;
-        high = 0x6000;
-        duration = 150;
-        break;
-    case OBJECT_TYPE_HEAT_SEEKING_MISSILE:
-        low = 0x8800;
-        high = 0x5800;
-        duration = 170;
-        break;
-    case OBJECT_TYPE_FF_MISSILE:
-        low = 0x8000;
-        high = 0x6800;
-        duration = 180;
-        break;
-    case OBJECT_TYPE_IMAGE_RECOGNITION_MISSILE:
-        low = 0x9000;
-        high = 0x5800;
-        duration = 170;
-        break;
-    case OBJECT_TYPE_TORPEDO:
-        low = 0xa000;
-        high = 0x6800;
-        duration = 200;
-        break;
-    default:
-        return;
-    }
-    SdlQueueJoystickRumble(low, high, duration);
-}
-
-void SdlQueueJoystickDamageRumble(int damage)
-{
-    if (damage <= 0)
-        return;
-    if (damage < 16) {
-        SdlQueueJoystickRumble(0x5800, 0x7000, 90);
-    } else if (damage < 64) {
-        SdlQueueJoystickRumble(0x7800, 0x8000, 130);
-    } else {
-        SdlQueueJoystickRumble(0xa000, 0x9000, 180);
-    }
-}
-
-void SdlQueueJoystickCollisionRumble(int collisionSpeed)
-{
-    if (collisionSpeed <= 0)
-        return;
-    if (collisionSpeed < 10) {
-        SdlQueueJoystickRumble(0x6800, 0x5000, 110);
-    } else if (collisionSpeed < 30) {
-        SdlQueueJoystickRumble(0x8800, 0x6800, 160);
-    } else {
-        SdlQueueJoystickRumble(0xb000, 0x7800, 220);
-    }
 }
 
 void SdlLogJoystickEvent(const SDL_Event *event)
@@ -682,12 +306,7 @@ void SdlLogJoystickEvent(const SDL_Event *event)
 
 static void SdlCloseJoystick(SdlJoystickDevice *device)
 {
-    if (device->joystick != 0 && device->rumbleSupport > 0)
-        SDL_JoystickRumble(device->joystick, 0, 0, 0);
-    if (g_nSdlRumblingJoystick >= 0 &&
-        device == &g_aSdlJoystickDevices[
-                      g_nSdlRumblingJoystick])
-        g_nSdlRumblingJoystick = -1;
+    SdlCloseJoystickRumble((int)(device - g_aSdlJoystickDevices));
     if (device->controller != 0)
         SDL_GameControllerClose(device->controller);
     else if (device->joystick != 0)
@@ -699,7 +318,6 @@ static void SdlCloseJoystick(SdlJoystickDevice *device)
     device->secondHatState = SDL_HAT_CENTERED;
     device->triggersHeld = 0;
     device->triggersPressed = 0;
-    device->rumbleSupport = 0;
 }
 
 static void SdlEnableJoystickGyro(SdlJoystickDevice *device, int enabled)
@@ -798,18 +416,9 @@ static void SdlOpenJoystick(int deviceIndex)
     device->secondHatState = SDL_HAT_CENTERED;
     device->triggersHeld = 0;
     device->triggersPressed = 0;
-    device->rumbleSupport = 0;
     if (g_bSdlJoystickGyros)
         SdlEnableJoystickGyro(device, 1);
-#if SDL_VERSION_ATLEAST(2, 0, 18)
-    if (g_bSdlJoystickRumbleEnabled) {
-        if (SDL_JoystickHasRumble(joystick) == SDL_FALSE)
-            device->rumbleSupport = -1;
-        printf("SDL joystick slot %d %s rumble support\n", slot,
-               device->rumbleSupport < 0 ? "does not expose" : "exposes");
-        fflush(stdout);
-    }
-#endif
+    SdlOpenJoystickRumble(slot, joystick);
     if (g_bSdlJoystickDebug) {
         const char *name = SDL_JoystickName(joystick);
 
@@ -879,7 +488,7 @@ static void SdlSelectSwcJoystick(void)
     }
 }
 
-static Sint16 SdlReadJoystickAxis(
+Sint16 SdlReadJoystickAxis(
     const SdlJoystickDevice *device, int axis)
 {
     SDL_GameControllerAxis controllerAxis;
@@ -963,7 +572,7 @@ static int SdlLatchTrigger(Uint8 *latch, Uint8 bit, Sint16 value)
 
 /* In flight RT is a second joystick button 0 (guns, as A) and LT a second
  * button 1 (B: missile, or the original roll/throttle modifier). */
-static int SdlReadJoystickTrigger(SdlJoystickDevice *device, int button)
+int SdlReadJoystickTrigger(SdlJoystickDevice *device, int button)
 {
     Uint8 bit = button == 0 ? 2 : button == 1 ? 1 : 0;
 
@@ -973,106 +582,6 @@ static int SdlReadJoystickTrigger(SdlJoystickDevice *device, int button)
         SDL_GameControllerGetAxis(device->controller, bit == 2 ?
             SDL_CONTROLLER_AXIS_TRIGGERRIGHT : SDL_CONTROLLER_AXIS_TRIGGERLEFT));
     return (device->triggersHeld & bit) != 0;
-}
-
-/* The Custom mode's controls a device takes (pad_bindings.h): a mapped
- * controller the gamepad's, any other joystick its own buttons, hats and
- * axes. */
-static int SdlPadDeviceControl(const SdlJoystickDevice *device, int control)
-{
-    if (g_nSdlPadPreset == SDL_PAD_SOURCE_AUTO && device->controller == 0 &&
-        (g_nSdlJoystickSource == SDL_PAD_SOURCE_GAMEPAD ||
-         g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_DECK ||
-         g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_CONTROLLER))
-        return 0;
-    return device->controller != 0 ? control < SDL_PAD_GAMEPAD_CONTROLS
-                                    : control >= SDL_PAD_GAMEPAD_CONTROLS;
-}
-
-/* Whether one of the Custom mode's buttons is held: a mapped controller's
- * button or trigger, or another joystick's button or hat direction. */
-static int SdlPadControlHeld(SdlJoystickDevice *device, int control)
-{
-    static const SDL_GameControllerButton buttons[SDL_PAD_BUTTONS] = {
-        SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
-        SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
-        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
-        SDL_CONTROLLER_BUTTON_INVALID, SDL_CONTROLLER_BUTTON_INVALID,
-        SDL_CONTROLLER_BUTTON_BACK, SDL_CONTROLLER_BUTTON_START,
-        SDL_CONTROLLER_BUTTON_LEFTSTICK, SDL_CONTROLLER_BUTTON_RIGHTSTICK,
-        SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
-        SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT
-    };
-    static const Uint8 hatDirections[4] = {
-        SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT
-    };
-
-    int index;
-    int source;
-
-    if (device->joystick == 0 || !SdlPadControlTakesButton(control) ||
-        !SdlPadDeviceControl(device, control))
-        return 0;
-    if (device->controller != 0) {
-        if (control == SDL_PAD_LEFT_TRIGGER || control == SDL_PAD_RIGHT_TRIGGER)
-            return SdlReadJoystickTrigger(device, control == SDL_PAD_RIGHT_TRIGGER ? 0 : 1);
-        source = SdlPadSource();
-        if ((source == SDL_PAD_SOURCE_STEAM_DECK || source == SDL_PAD_SOURCE_STEAM_CONTROLLER) &&
-            control >= SDL_PAD_DPAD_UP) {
-            for (index = 0; index < 4; index++) {
-                if (SdlPresetPaddleControl(source, index) == control &&
-                    SDL_GameControllerGetButton(device->controller,
-                        (SDL_GameControllerButton)(SDL_CONTROLLER_BUTTON_PADDLE1 + index)))
-                    return 1;
-            }
-        }
-        return SDL_GameControllerGetButton(device->controller, buttons[control]) != 0;
-    }
-    if (control >= SDL_PAD_STICK_HAT) {
-        index = (control - SDL_PAD_STICK_HAT) / 4;
-        return index < SDL_JoystickNumHats(device->joystick) &&
-            (SDL_JoystickGetHat(device->joystick, index) &
-             hatDirections[(control - SDL_PAD_STICK_HAT) % 4]) != 0;
-    }
-    index = control - SDL_PAD_STICK_BUTTON;
-    return index < SDL_JoystickNumButtons(device->joystick) &&
-        SDL_JoystickGetButton(device->joystick, index) != 0;
-}
-
-/* Whether a button bound to a function (for a key, the action) is held. */
-static int SdlPadFunctionHeld(SdlJoystickDevice *device, SdlPadFunctionKind kind,
-                              int action)
-{
-    int control;
-
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-        if (g_aSdlPadBindings[control].kind == kind &&
-            (kind != SDL_PAD_KEY || g_aSdlPadBindings[control].value == action) &&
-            SdlPadControlHeld(device, control))
-            return 1;
-    }
-    return 0;
-}
-
-/* WC1's flight in the Custom mode. */
-static int SdlPadBindingsActive(void)
-{
-    return g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
-        pCurrentEventManagerPump == get_player_input && !SdlSwcFlightActive();
-}
-
-/* In the Custom mode, take the left stick's steps through j.cal and centre
- * the game's stick; SdlApplyJoystickFlightControls applies the bindings. */
-void SdlTakeFlightStickSample(void)
-{
-    int slot = nCurrentActiveInputDevice;
-
-    if (!SdlPadBindingsActive() || slot < 0 || slot >= 2)
-        return;
-    g_nSdlPadStickX = aInputDevSamples[slot].x;
-    g_nSdlPadStickY = aInputDevSamples[slot].y;
-    aInputDevSamples[slot].x = 0;
-    aInputDevSamples[slot].y = 0;
 }
 
 BOOL SdlReadJoystick(unsigned int deviceIndex, JOYINFO *information)
@@ -1099,7 +608,7 @@ BOOL SdlReadJoystick(unsigned int deviceIndex, JOYINFO *information)
     if (pCurrentEventManagerPump == get_player_input &&
         g_eSdlJoystickMode != SDL_PORT_JOYSTICK_ORIGINAL) {
         if (SdlPadBindingsActive()) {
-            if (SdlPadFunctionHeld(device, SDL_PAD_KEY, g_nSdlPadFireGuns))
+            if (SdlPadFiresGuns(device))
                 buttonState = JOY_BUTTON1;
         } else if (SdlReadJoystickButton(device, 0) || SdlReadJoystickTrigger(device, 0))
             buttonState = JOY_BUTTON1;
@@ -1128,7 +637,7 @@ static int SdlControllerHasAxis(
     return binding.bindType != SDL_CONTROLLER_BINDTYPE_NONE;
 }
 
-static int SdlReadExtraJoystickAxes(Sint16 *first, Sint16 *second)
+int SdlReadExtraJoystickAxes(Sint16 *first, Sint16 *second)
 {
     SdlJoystickDevice *device;
     SdlJoystickDevice *other;
@@ -1170,7 +679,7 @@ static int SdlReadExtraJoystickAxes(Sint16 *first, Sint16 *second)
 }
 
 /* The extra axes, and SWC's stick, read like WC1's stick without j.cal. */
-static short SdlNormalizeFlightAxis(Sint16 raw)
+short SdlNormalizeFlightAxis(Sint16 raw)
 {
     SdlJoystickAxis axis;
     int position;
@@ -1207,7 +716,7 @@ int SdlReadSwcJoystickFlightSample(InputDeviceSample *sample)
 
 /* The speed a throttle asks for at a position from 0, stopped, to 65535,
  * full speed. */
-static void SdlApplyThrottlePosition(unsigned int position)
+void SdlApplyThrottlePosition(unsigned int position)
 {
     int maximumSpeed;
     int targetSpeed;
@@ -1223,72 +732,7 @@ static void SdlApplyLinearThrottle(Sint16 raw)
     SdlApplyThrottlePosition((unsigned int)(32767 - raw));
 }
 
-static void SdlQueueScanCodePress(unsigned short scanCode);
-
-/* A Custom-mode axis: its step, -9 to 9 (0 to 9 for a trigger), and its
- * position, 0 to 65535. 0 when the device has no such axis. */
-static int SdlReadPadAxis(const SdlJoystickDevice *device, int control,
-                          int stickX, int stickY,
-                          const Sint16 *extra, int extraCount,
-                          int *step, int *position)
-{
-    Sint16 raw;
-    int axis;
-
-    if (!SdlPadDeviceControl(device, control))
-        return 0;
-    /* Another joystick's axes by number, in pairs read as a stick's; its
-       first two are the stick the game calibrates. */
-    if (control >= SDL_PAD_STICK_AXIS) {
-        axis = control - SDL_PAD_STICK_AXIS;
-        if (axis >= SDL_JoystickNumAxes(device->joystick))
-            return 0;
-        raw = SdlReadJoystickAxis(device, axis);
-        *step = axis == 0 ? stickX : axis == 1 ? stickY : SdlNormalizeFlightAxis(raw);
-        *position = raw + 32768;
-        if ((axis & 1) != 0) {
-            *step = -*step;
-            *position = 65535 - *position;
-        }
-        return 1;
-    }
-    switch (control) {
-    case SDL_PAD_LEFT_STICK_X:
-        *step = stickX;
-        *position = SdlReadJoystickAxis(device, 0) + 32768;
-        return 1;
-    case SDL_PAD_LEFT_STICK_Y:
-        *step = -stickY;
-        *position = 32767 - SdlReadJoystickAxis(device, 1);
-        return 1;
-    case SDL_PAD_RIGHT_STICK_X:
-        if (extraCount < 1)
-            return 0;
-        *step = SdlNormalizeFlightAxis(extra[0]);
-        *position = extra[0] + 32768;
-        return 1;
-    case SDL_PAD_RIGHT_STICK_Y:
-        if (extraCount < 2)
-            return 0;
-        *step = -SdlNormalizeFlightAxis(extra[1]);
-        *position = 32767 - extra[1];
-        return 1;
-    case SDL_PAD_LEFT_TRIGGER:
-    case SDL_PAD_RIGHT_TRIGGER:
-        if (device->controller == 0)
-            return 0;
-        raw = SDL_GameControllerGetAxis(device->controller,
-            control == SDL_PAD_RIGHT_TRIGGER ? SDL_CONTROLLER_AXIS_TRIGGERRIGHT
-                                             : SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-        *step = SdlNormalizeFlightAxis(raw);
-        *position = raw > 0 ? raw * 2 : 0;
-        return 1;
-    default:
-        return 0;
-    }
-}
-
-static int SdlClampTurn(int turn)
+int SdlClampTurn(int turn)
 {
     return turn < -9 ? -9 : turn > 9 ? 9 : turn;
 }
@@ -1305,141 +749,6 @@ short SdlScaleJoystickTurn(short step)
     if (!g_bSdlJoystickMouseTurning)
         return step;
     return (short)(sign * ((sign * step * SDL_JOYSTICK_MOUSE_TURN_STEP + 4) / 9));
-}
-
-/* The Custom mode's axes, summed per function; roll-and-speed turns yaw
- * into roll and pitch into speed. throttle stays -1 without a throttle. */
-static void SdlAddPadAxes(SdlJoystickDevice *device, int stickX, int stickY,
-                          int turns[3], int *speed, int *throttle)
-{
-    Sint16 extra[2] = {0, 0};
-    int extraCount;
-    int modifier;
-    int control;
-
-    modifier = SdlPadFunctionHeld(device, SDL_PAD_ROLL_AND_SPEED, 0);
-    extraCount = SdlReadExtraJoystickAxes(&extra[0], &extra[1]);
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-        const SdlPadBinding *binding = &g_aSdlPadBindings[control];
-        int function = binding->value;
-        int step;
-        int position;
-
-        if (binding->kind != SDL_PAD_AXIS ||
-            !SdlReadPadAxis(device, control, stickX, stickY, extra, extraCount,
-                            &step, &position))
-            continue;
-        if (modifier && function == SDL_PAD_YAW)
-            function = SDL_PAD_ROLL;
-        else if (modifier && function == SDL_PAD_PITCH)
-            function = SDL_PAD_SPEED;
-        if (function == SDL_PAD_THROTTLE) {
-            if (*throttle < 0)
-                *throttle = binding->sign < 0 ? 65535 - position : position;
-        } else if (function == SDL_PAD_SPEED) {
-            *speed += binding->sign * step;
-        } else {
-            turns[function] += binding->sign * step;
-        }
-    }
-}
-
-/* One flight frame in the Custom mode. An axis steers only while off
- * centre, so the keys and the mouse work while the sticks rest. */
-static void SdlApplyPadFlightControls(SdlJoystickDevice *device)
-{
-    int turns[3] = {0, 0, 0};
-    int speed = 0;
-    int throttle = -1;
-    int control;
-    int axis;
-    Uint32 now;
-
-    if (SdlPadFunctionHeld(device, SDL_PAD_KEY, g_nSdlPadAfterburner))
-        your_afterburner();
-    SdlAddPadAxes(device, g_nSdlPadStickX, g_nSdlPadStickY, turns, &speed, &throttle);
-    for (axis = 0; axis < 3; axis++) {
-        int turn = SdlClampTurn(turns[axis]);
-
-        if (axis != SDL_PAD_ROLL)
-            turn = SdlScaleJoystickTurn((short)turn);
-        if (turn != 0 || g_anSdlPadTurns[axis] != 0) {
-            if (axis == SDL_PAD_PITCH)
-                stRotationInput.x = turn;
-            else if (axis == SDL_PAD_YAW)
-                stRotationInput.y = turn;
-            else
-                stRotationInput.z = turn;
-        }
-        g_anSdlPadTurns[axis] = turn;
-    }
-    speed = SdlClampTurn(speed);
-    if (speed != 0)
-        accelerate(speed / 2);
-    if (throttle >= 0)
-        SdlApplyThrottlePosition((unsigned int)throttle);
-
-    now = SDL_GetTicks();
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-        const SdlPadBinding *binding = &g_aSdlPadBindings[control];
-
-        if (binding->kind == SDL_PAD_KEY &&
-            (g_aSdlPadActions[binding->value].key == SDL_SCANCODE_EQUALS ||
-             g_aSdlPadActions[binding->value].key == SDL_SCANCODE_MINUS) &&
-            SdlPadControlHeld(device, control) &&
-            SDL_TICKS_PASSED(now, g_adwSdlPadRepeats[control])) {
-            g_adwSdlPadRepeats[control] = now + SDL_PAD_KEY_REPEAT;
-            SdlQueueScanCodePress((unsigned short)SdlTranslateScanCode(
-                g_aSdlPadActions[binding->value].key));
-        }
-        if (g_abSdlPadLatches[control] != 0)
-            g_abSdlPadLatches[control]--;
-    }
-    g_nSdlPadStickX = 0;
-    g_nSdlPadStickY = 0;
-}
-
-/* The gamepad's D-pad, or another joystick's first hat. */
-static int SdlPadControlIsDpad(int control)
-{
-    return (control >= SDL_PAD_DPAD_UP && control < SDL_PAD_BUTTONS) ||
-        (control >= SDL_PAD_STICK_HAT && control < SDL_PAD_STICK_HAT + 4);
-}
-
-/* The keys that the Custom mode's held buttons hold in flight, for the
- * game's GetAsyncKeyState: steering, the full turn rate and a key's
- * modifier. The D-pad leaves the communications display's choices alone. */
-const Uint8 *SdlPadKeyboardState(const Uint8 *keys)
-{
-    static Uint8 heldKeys[SDL_NUM_SCANCODES];
-    SdlJoystickDevice *device;
-    int copied = 0;
-    int control;
-    int slot = nCurrentActiveInputDevice;
-
-    if (g_eSdlJoystickMode != SDL_PORT_JOYSTICK_CUSTOM || !SdlSpaceflightInputActive() ||
-        slot < 0 || slot >= 2 || g_aSdlJoystickDevices[slot].joystick == 0)
-        return keys;
-    device = &g_aSdlJoystickDevices[slot];
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-        const SdlPadBinding *binding = &g_aSdlPadBindings[control];
-        const SdlPadAction *action;
-
-        if (binding->kind != SDL_PAD_KEY || binding->value == g_nSdlPadFireGuns ||
-            binding->value == g_nSdlPadAfterburner ||
-            (SdlPadControlIsDpad(control) && get_mode(1) == 4) ||
-            (g_abSdlPadLatches[control] == 0 && !SdlPadControlHeld(device, control)))
-            continue;
-        if (!copied) {
-            memcpy(heldKeys, keys, sizeof(heldKeys));
-            copied = 1;
-        }
-        action = &g_aSdlPadActions[binding->value];
-        heldKeys[action->key] = 1;
-        if ((action->modifier & KMOD_CTRL) != 0)
-            heldKeys[SDL_SCANCODE_LCTRL] = 1;
-    }
-    return copied ? heldKeys : keys;
 }
 
 void SdlApplyJoystickFlightControls(void)
@@ -1558,12 +867,8 @@ int SdlLiveJoystickSteering(short *pitch, short *yaw)
     Sint16 firstRaw;
     Sint16 secondRaw;
     Uint8 triggersHeld;
-    int turns[3] = {0, 0, 0};
-    int speed = 0;
-    int throttle = -1;
     int steered;
     int slot;
-    int turn;
     short x;
     short y;
 
@@ -1615,18 +920,7 @@ int SdlLiveJoystickSteering(short *pitch, short *yaw)
     triggersHeld = device->triggersHeld;
     steered = 0;
     if (mode == SDL_PORT_JOYSTICK_CUSTOM) {
-        /* An axis steers while off centre and once more as it returns. */
-        SdlAddPadAxes(device, x, y, turns, &speed, &throttle);
-        turn = SdlScaleJoystickTurn((short)SdlClampTurn(turns[SDL_PAD_PITCH]));
-        if (turn != 0 || g_anSdlPadTurns[SDL_PAD_PITCH] != 0) {
-            *pitch = (short)turn;
-            steered = 1;
-        }
-        turn = SdlScaleJoystickTurn((short)SdlClampTurn(turns[SDL_PAD_YAW]));
-        if (turn != 0 || g_anSdlPadTurns[SDL_PAD_YAW] != 0) {
-            *yaw = (short)turn;
-            steered = 1;
-        }
+        steered = SdlLivePadSteering(device, x, y, pitch, yaw);
     } else if (mode == SDL_PORT_JOYSTICK_FOUR_BUTTON_TWO_AXIS &&
                SdlReadJoystickButton(device, 3)) {
         /* The stick rolls and changes speed instead. */
@@ -1665,14 +959,8 @@ void SdlEndJoystickSpaceflight(void)
 {
     g_bSdlJoystickSpaceflightActive = 0;
     g_bSdlTwoAxisModifierActive = 0;
-    memset(g_abSdlPadLatches, 0, sizeof(g_abSdlPadLatches));
-    memset(g_anSdlPadTurns, 0, sizeof(g_anSdlPadTurns));
-    g_nSdlPadStickX = 0;
-    g_nSdlPadStickY = 0;
-    g_wSdlRumbleLow = 0;
-    g_wSdlRumbleHigh = 0;
-    g_dwSdlRumbleDeadline = 0;
-    SdlStopJoystickRumble();
+    SdlEndPadFlight();
+    SdlEndJoystickRumble();
     SdlEnableJoystickGyros(0);
 }
 
@@ -1718,7 +1006,7 @@ static int SdlControllerButtonIndex(int button)
     }
 }
 
-static void SdlQueueScanCodePress(unsigned short scanCode)
+void SdlQueueScanCodePress(unsigned short scanCode)
 {
     /* player_input samples one transition before consuming the remaining
        queue, so lead with the release for this impulse. */
@@ -1814,7 +1102,7 @@ static unsigned short SdlFlightScanCodeForButton(int button)
 
 /* The View button cycles the views of F1-F5. F1 is sent only from another
  * view: in the front view it turns the cockpit off. */
-static void SdlCycleFlightView(void)
+void SdlCycleFlightView(void)
 {
     unsigned short scanCode;
 
@@ -1844,41 +1132,6 @@ static int SdlJoystickSpaceflightActive(void)
     return g_bSdlJoystickSpaceflightActive &&
         pCurrentEventManagerPump == get_player_input &&
         nArcadeState == 0;
-}
-
-/* A Custom button presses its action's key once; the guns, afterburner and
- * roll-and-speed act while it is held instead. */
-static void SdlPressPadControl(int button)
-{
-    const SdlPadBinding *binding;
-    int scanCode;
-
-    if (!SdlPadControlTakesButton(button))
-        return;
-    binding = &g_aSdlPadBindings[button];
-    if (binding->kind == SDL_PAD_CYCLE_VIEWS) {
-        SdlCycleFlightView();
-        return;
-    }
-    if (binding->kind != SDL_PAD_KEY || binding->value == g_nSdlPadFireGuns ||
-        binding->value == g_nSdlPadAfterburner)
-        return;
-    scanCode = SdlTranslateScanCode(g_aSdlPadActions[binding->value].key);
-    if (scanCode == SCAN_NONE)
-        return;
-    /* F1's handler acts only on a fresh press, which the window marks with
-       this latch (SdlQueueGameKey, as the original's window procedure);
-       without it a button bound to the front view did nothing. */
-    if (scanCode == SCAN_F1)
-        bF1KeyLatch = 1;
-    g_abSdlPadLatches[button] = 2;
-    g_adwSdlPadRepeats[button] = SDL_GetTicks() + SDL_PAD_KEY_DELAY;
-    if (g_bSdlJoystickDebug) {
-        printf("SDL joystick button %d -> %s, scan 0x%02x\n", button,
-               g_aSdlPadActions[binding->value].id, (unsigned int)scanCode);
-        fflush(stdout);
-    }
-    SdlQueueScanCodePress((unsigned short)scanCode);
 }
 
 static int SdlControllerMapsRawButton(
