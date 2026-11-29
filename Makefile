@@ -544,6 +544,32 @@ MODERN_DEAD_STRIP_OTHER = -Wl,--gc-sections
 MODERN_DEAD_STRIP_FLAGS = $(if $(filter Darwin,$(UNAME_S)),\
 	$(MODERN_DEAD_STRIP_DARWIN),$(MODERN_DEAD_STRIP_OTHER))
 
+# The browser's port (make modern-web): WebAssembly, built with Emscripten
+# (emcc on PATH), for dosbox3d's page, which runs it. Co-op is always in it,
+# its rooms the page's (wc1-re-mp's web/). out-web/wc1re.js and .wasm.
+ifeq ($(MODERN_WEB),1)
+override MODERN_NET = 1
+MODERN_OUT_DIR = out-web
+MODERN_TARGET = $(MODERN_OUT_DIR)/wc1re.js
+MODERN_CC = emcc
+MODERN_CXX = em++
+# (_GNU_SOURCE: Emscripten's libc keeps PATH_MAX behind it.)
+MODERN_SDL_CFLAGS = -sUSE_SDL=2 -D_GNU_SOURCE
+MODERN_SDL_LIBS = -sUSE_SDL=2
+MODERN_WEB_LZO = $(MODERN_OUT_DIR)/deps/lzo
+MODERN_LZO_CFLAGS = -I$(MODERN_WEB_LZO)/include/lzo
+MODERN_LZO_INCLUDEDIR = $(MODERN_WEB_LZO)/include
+MODERN_LZO_LIBS = $(MODERN_WEB_LZO)/lib/liblzo2.a
+override MODERN_SANITIZER_FLAGS =
+# The game's loops wait by sleeping (Asyncify lets the browser run then),
+# and the page starts it in its own time (createWC1RE, callMain).
+MODERN_PLATFORM_LIBS = -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576 \
+	-sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=4194304 \
+	-sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createWC1RE -sENVIRONMENT=web \
+	-sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 \
+	-sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain --profiling-funcs
+endif
+
 # The original game's units, built with SDL_PORT. globals.c defines the
 # raster tables that WC1.EXE takes from raster.asm.
 MODERN_GAMEPLAY_SRCS = \
@@ -821,6 +847,40 @@ update-launcher-translations:
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/fr/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
 
 modern: $(MODERN_TARGET)
+
+.PHONY: modern-web
+modern-web:
+	$(MAKE) MODERN_WEB=1 modern
+
+ifeq ($(MODERN_WEB),1)
+modern-check-deps: modern-check-web
+.PHONY: modern-check-web
+modern-check-web:
+	@command -v emcc >/dev/null 2>&1 || { \
+		echo "make modern-web needs Emscripten's emcc on PATH (source emsdk_env.sh)." >&2; \
+		exit 1; \
+	}
+
+# LZO, from its release, for WebAssembly.
+MODERN_WEB_LZO_VERSION = 2.10
+MODERN_WEB_LZO_SHA256 = c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072
+$(MODERN_LZO_LIBS): | modern-check-web
+	@mkdir -p $(MODERN_WEB_LZO)-build
+	curl -fsSL -o $(MODERN_WEB_LZO)-build/lzo.tar.gz \
+		https://www.oberhumer.com/opensource/lzo/download/lzo-$(MODERN_WEB_LZO_VERSION).tar.gz
+	test "$$($(MODERN_CMAKE) -E sha256sum $(MODERN_WEB_LZO)-build/lzo.tar.gz | cut -d' ' -f1)" = \
+		"$(MODERN_WEB_LZO_SHA256)"
+	tar -xzf $(MODERN_WEB_LZO)-build/lzo.tar.gz -C $(MODERN_WEB_LZO)-build
+	CMAKE_POLICY_VERSION_MINIMUM=3.5 emcmake $(MODERN_CMAKE) \
+		-S $(MODERN_WEB_LZO)-build/lzo-$(MODERN_WEB_LZO_VERSION) -B $(MODERN_WEB_LZO)-build/build \
+		-DCMAKE_BUILD_TYPE=Release -DENABLE_SHARED=OFF -DENABLE_STATIC=ON > $(MODERN_WEB_LZO)-build/cmake.log
+	$(MODERN_CMAKE) --build $(MODERN_WEB_LZO)-build/build --target lzo_static_lib \
+		> $(MODERN_WEB_LZO)-build/build.log
+	@mkdir -p $(MODERN_WEB_LZO)/lib $(MODERN_WEB_LZO)/include
+	cp -R $(MODERN_WEB_LZO)-build/lzo-$(MODERN_WEB_LZO_VERSION)/include/lzo $(MODERN_WEB_LZO)/include/
+	cp $(MODERN_WEB_LZO)-build/build/liblzo2.a $@
+modern-check-deps: $(MODERN_LZO_LIBS)
+endif
 
 modern-swc: $(SWC_TARGET)
 
@@ -1151,6 +1211,6 @@ clean-modern:
 
 .PHONY: all verify-hash \
 	dreamm run run-check run-original debug \
-	modern modern-gui modern-swc modern-check-sdl modern-check-deps \
+	modern modern-gui modern-swc modern-web modern-check-sdl modern-check-deps \
 	run-modern run-modern-gui run-modern-dos run-modern-mission run-modern-swc \
 	site clean clean-run clean-dreamm clean-modern
