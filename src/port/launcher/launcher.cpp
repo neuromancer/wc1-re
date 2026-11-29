@@ -1167,6 +1167,11 @@ public:
             if (window->get_room_joined() && SdlNetLobbyIsHost())
                 SdlNetLobbySetMission(chosen_series(), chosen_mission());
         });
+        window->on_room_code_requested([this]() {
+            char code[16];
+            SdlNetLobbyNewCode(code, sizeof(code));
+            window->set_net_where(slint::SharedString(code));
+        });
     }
 
     ~RoomSession()
@@ -1332,6 +1337,170 @@ private:
     bool startHeard = false;
 };
 
+/* The Multiplayer tab's public lobby (src/port/net/lobby.h). Entering waits
+   for the lobby server, so it runs on a thread of its own; once in, the lobby
+   is read ten times a second, and it offers the room joined to those who look
+   for an open game. */
+class HallSession {
+public:
+    explicit HallSession(const slint::ComponentHandle<LauncherWindow> &launcher)
+        : window(launcher)
+    {
+        window->set_hall_lines(lines);
+        window->on_hall_enter_requested([this]() { enter(); });
+        window->on_hall_leave_requested([this]() { leave(); });
+        window->on_hall_chat([this](const slint::SharedString &text) {
+            char said[256];
+            copy_text_option(std::string_view(text), said, sizeof(said));
+            if (!window->get_hall_in() || said[0] == '\0')
+                return false;
+            const int answer = SdlNetHallSay(said);
+            notify(answer);
+            tick();
+            return answer == SDL_NET_HALL_SENT;
+        });
+        window->on_hall_advertise_requested([this]() {
+            if (!window->get_hall_in() || !window->get_room_joined())
+                return;
+            notify(SdlNetHallAdvertise());
+            tick();
+        });
+        window->on_hall_open_game_requested([this]() { look(); });
+    }
+
+    ~HallSession()
+    {
+        if (enterer.joinable())
+            enterer.join();
+    }
+
+    // A game in a room keeps the lobby, which keeps offering the room;
+    // otherwise the launcher leaves it.
+    void close(bool playing)
+    {
+        timer.stop();
+        if (enterer.joinable())
+            enterer.join();
+        if (!playing)
+            SdlNetHallLeave();
+    }
+
+private:
+    void enter()
+    {
+        char name[SDL_LAUNCHER_NET_CALLSIGN_CAPACITY];
+
+        if (enterer.joinable() || window->get_hall_in() || !SdlNetLobbyAvailable())
+            return;
+        copy_text_option(std::string_view(window->get_net_callsign()), name, sizeof(name));
+        window->set_hall_error("");
+        window->set_hall_notice(HallNotice::None);
+        window->set_hall_entering(true);
+        enterer = std::thread([this, alive = std::weak_ptr<int>(token), pilot = std::string(name)]() {
+            const bool ok = SdlNetHallEnter(pilot.c_str()) != 0;
+            const std::string error = ok ? std::string() : std::string(SdlNetHallError());
+            slint::invoke_from_event_loop([this, alive, ok, error]() {
+                if (!alive.expired())
+                    entered(ok, error);
+            });
+        });
+    }
+
+    void entered(bool ok, const std::string &error)
+    {
+        enterer.join();
+        window->set_hall_entering(false);
+        if (!ok) {
+            window->set_hall_error(room_text(error));
+            return;
+        }
+        lines->clear();
+        window->set_hall_in(true);
+        tick();
+        timer.start(slint::TimerMode::Repeated, std::chrono::milliseconds(100), [this]() { tick(); });
+    }
+
+    void leave()
+    {
+        if (enterer.joinable())
+            return;
+        timer.stop();
+        SdlNetHallLeave();
+        lines->clear();
+        looking = false;
+        window->set_hall_in(false);
+        window->set_hall_pilots(0);
+        window->set_hall_notice(HallNotice::None);
+    }
+
+    // "Join open game": the first open room answered is joined as Join room does.
+    void look()
+    {
+        if (!window->get_hall_in() || window->get_room_busy() || looking)
+            return;
+        SdlNetHallAskRooms();
+        looking = true;
+        lookUntil = std::chrono::steady_clock::now() + std::chrono::seconds(12);
+        window->set_hall_notice(HallNotice::Looking);
+    }
+
+    void tick()
+    {
+        char line[256];
+        char code[SDL_LAUNCHER_NET_WHERE_CAPACITY];
+        int freeSeats = 0;
+        const auto now = std::chrono::steady_clock::now();
+
+        // A join in progress still writes the room's seats on its thread.
+        if (!window->get_room_joining())
+            SdlNetHallPoll();
+        window->set_hall_pilots(SdlNetHallPilots());
+        while (SdlNetHallTakeLine(line, sizeof(line))) {
+            lines->push_back(room_text(line));
+            if (lines->row_count() > 200)
+                lines->erase(0);
+        }
+        if (looking) {
+            const int found = SdlNetHallTakeRoom(code, sizeof(code), &freeSeats);
+            if (found == 1 && !window->get_room_busy()) {
+                looking = false;
+                window->set_hall_notice(HallNotice::None);
+                window->set_net_mode(SDL_LAUNCHER_NET_ROOM);
+                window->set_net_where(room_text(code));
+                window->invoke_room_join_requested();
+            } else if (found == 1 || found < 0 || now >= lookUntil) {
+                looking = false;
+                window->set_hall_notice(found == 1 ? HallNotice::None : HallNotice::NoOpenGame);
+                noticeUntil = now + std::chrono::seconds(5);
+            }
+        } else if (window->get_hall_notice() != HallNotice::None && now >= noticeUntil) {
+            window->set_hall_notice(HallNotice::None);
+        }
+    }
+
+    // A line's or an advertisement's answer, shown a few seconds.
+    void notify(int answer)
+    {
+        if (looking)
+            return;
+        window->set_hall_notice(answer == SDL_NET_HALL_WAIT ? HallNotice::Wait
+            : answer == SDL_NET_HALL_RULES ? HallNotice::Rules
+            : answer == SDL_NET_HALL_NO_ROOM ? HallNotice::NoFreeSeat : HallNotice::None);
+        noticeUntil = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    }
+
+    slint::ComponentHandle<LauncherWindow> window;
+    slint::Timer timer;
+    std::thread enterer;
+    // Gone with the session, so an entry answered after it is ignored.
+    std::shared_ptr<int> token = std::make_shared<int>(0);
+    std::shared_ptr<slint::VectorModel<slint::SharedString>> lines =
+        std::make_shared<slint::VectorModel<slint::SharedString>>();
+    bool looking = false;
+    std::chrono::steady_clock::time_point lookUntil;
+    std::chrono::steady_clock::time_point noticeUntil;
+};
+
 } // namespace
 
 void SdlSaveLauncherFlightFps(int halves)
@@ -1398,6 +1567,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         pad.hide();
     };
     RoomSession room(window);
+    HallSession hall(window);
     accepted = false;
     pickerInitialized = false;
     window->set_title_artwork(slint::Image::load_from_data(
@@ -1575,6 +1745,8 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     });
     slint::run_event_loop();
     room.close(accepted);
+    // A game alone reads no lobby: its seat there goes back.
+    hall.close(accepted && SdlNetLobbyJoined());
     if (pickerInitialized)
         NFD_Quit();
     stop_joysticks();

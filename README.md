@@ -158,7 +158,9 @@ mission; each wingman flies their own ship. As in dosbox3d, the settings are
 environment variables, which the launcher's **Multiplayer** tab and the
 `--room`, `--host-game` and `--join` options also set. In the tab, **Join room**
 shows who is in the room, browser players too, with a chat; the host picks the
-mission, and its **Start** starts everyone's game:
+mission, and its **Start** starts everyone's game. The public lobby, the one the
+browser pages share, is there too: its chat, **Advertise my room**, and **Join
+open game**:
 
 | Variable | Effect |
 | --- | --- |

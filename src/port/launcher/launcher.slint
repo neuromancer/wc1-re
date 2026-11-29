@@ -32,6 +32,67 @@ export struct RoomSeat {
     flying: bool,
 }
 
+// What the public lobby answered this pilot's last line or request.
+export enum HallNotice { none, wait, rules, no-free-seat, looking, no-open-game }
+
+// A room's or the public lobby's chat, its newest line in view.
+component ChatLog inherits Rectangle {
+    in property <[string]> lines;
+    border-width: 1px;
+    border-color: Palette.border;
+    border-radius: 4px;
+    background: Palette.alternate-background;
+
+    scroll := ScrollView {
+        width: 100%;
+        height: 100%;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, log.preferred-height);
+        changed content-height => {
+            self.content-y = min(0px, self.visible-height - self.content-height);
+        }
+
+        log := VerticalLayout {
+            width: scroll.visible-width;
+            padding: 6px;
+            spacing: 2px;
+            alignment: start;
+
+            for line in root.lines: Text {
+                text: line;
+                color: Palette.foreground;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// A chat's line to say; it stays in the field when said answers false.
+component ChatInput inherits HorizontalLayout {
+    in property <string> placeholder;
+    callback said(string) -> bool;
+    spacing: 8px;
+
+    input := LineEdit {
+        horizontal-stretch: 1;
+        placeholder-text: root.placeholder;
+        accepted(text) => {
+            if root.said(text) {
+                self.text = "";
+            }
+        }
+    }
+
+    Button {
+        text: @tr("Send");
+        clicked => {
+            if root.said(input.text) {
+                input.text = "";
+            }
+        }
+    }
+}
+
 // One window holds the launcher: its settings and the controls in tabs above
 // the buttons that start the game, and the joystick calibration as a page in
 // their place. That suits gamescope (Steam's Game Mode), where a single window
@@ -127,6 +188,24 @@ export component LauncherWindow inherits Window {
     callback room-leave-requested();
     callback room-chat(string);
     callback room-mission-chosen();
+    callback room-code-requested();
+    // The browser pages' public lobby: its chat, this pilot's room offered
+    // and "Join open game".
+    in property <bool> hall-entering;
+    in property <bool> hall-in;
+    in property <string> hall-error;
+    in property <int> hall-pilots;
+    in property <[string]> hall-lines;
+    in property <HallNotice> hall-notice;
+    out property <bool> hall-busy: root.hall-entering || root.hall-in;
+    // In a room, its chat box shows the room's chat or the lobby's.
+    property <int> room-chat-view: 0;
+    property <bool> room-chat-hall: root.hall-in && root.room-chat-view == 1;
+    callback hall-enter-requested();
+    callback hall-leave-requested();
+    callback hall-chat(string) -> bool;
+    callback hall-advertise-requested();
+    callback hall-open-game-requested();
     in-out property <bool> joystick-rumble;
     in-out property <bool> joystick-mouse-turning;
     in-out property <int> joystick-mode-index;
@@ -780,7 +859,7 @@ export component LauncherWindow inherits Window {
                     title: @tr("Multiplayer");
 
                     VerticalBox {
-                        alignment: root.room-joined ? LayoutAlignment.stretch : LayoutAlignment.start;
+                        alignment: root.room-joined || root.hall-in ? LayoutAlignment.stretch : LayoutAlignment.start;
 
                         GroupBox {
                             title: @tr("Multiplayer");
@@ -818,6 +897,14 @@ export component LauncherWindow inherits Window {
                                     }
 
                                     if root.net-mode == 1: Button {
+                                        text: @tr("New code");
+                                        enabled: root.room-available && !root.room-busy;
+                                        clicked => {
+                                            root.room-code-requested();
+                                        }
+                                    }
+
+                                    if root.net-mode == 1: Button {
                                         text: root.room-joined ? @tr("Leave room")
                                             : root.room-joining ? @tr("Joining…") : @tr("Join room");
                                         enabled: root.room-available && !root.room-joining
@@ -842,24 +929,103 @@ export component LauncherWindow inherits Window {
 
                                     LineEdit {
                                         horizontal-stretch: 1;
-                                        enabled: root.net-mode != 0 && !root.room-busy;
+                                        // The public lobby knows the pilot by it in every mode.
+                                        enabled: (root.net-mode != 0 || root.room-available)
+                                            && !root.room-busy && !root.hall-busy;
                                         placeholder-text: @tr("The pilot's own");
                                         text <=> root.net-callsign;
                                     }
                                 }
 
+                                // The pages' public lobby: entering it, its pilots or its answer,
+                                // and what it does for a room.
+                                if root.room-available: HorizontalLayout {
+                                    spacing: 8px;
+
+                                    Button {
+                                        text: root.hall-in ? @tr("Leave the public lobby")
+                                            : root.hall-entering ? @tr("Entering…") : @tr("Enter the public lobby");
+                                        enabled: !root.hall-entering;
+                                        clicked => {
+                                            if root.hall-in {
+                                                root.hall-leave-requested();
+                                            } else {
+                                                root.hall-enter-requested();
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        property <bool> problem: root.hall-notice != HallNotice.none
+                                            && root.hall-notice != HallNotice.looking;
+                                        horizontal-stretch: 1;
+                                        text: root.hall-notice == HallNotice.wait ? @tr("Wait a few seconds")
+                                            : root.hall-notice == HallNotice.rules ? @tr("Lines are at most 60 characters, without links")
+                                            : root.hall-notice == HallNotice.no-free-seat ? @tr("Your room has no free seat")
+                                            : root.hall-notice == HallNotice.looking ? @tr("Looking for an open game…")
+                                            : root.hall-notice == HallNotice.no-open-game ? @tr("No open game found")
+                                            : root.hall-in ? @tr("{n} pilot in the lobby" | "{n} pilots in the lobby" % root.hall-pilots)
+                                            : @tr("Where the browser pages' pilots meet");
+                                        color: self.problem ? #b45f06 : Palette.foreground;
+                                        opacity: self.problem || root.hall-in ? 1 : 0.65;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Button {
+                                        text: @tr("Advertise my room");
+                                        enabled: root.hall-in && root.room-joined;
+                                        clicked => {
+                                            root.hall-advertise-requested();
+                                        }
+                                    }
+
+                                    Button {
+                                        text: @tr("Join open game");
+                                        enabled: root.hall-in && !root.room-busy
+                                            && root.hall-notice != HallNotice.looking;
+                                        clicked => {
+                                            root.hall-open-game-requested();
+                                        }
+                                    }
+                                }
+
                                 Text {
-                                    text: root.net-mode == 1 && !root.room-available ? @tr("This build has no multiplayer rooms.")
+                                    text: root.hall-error != "" ? @tr("Cannot enter the public lobby: {}", root.hall-error)
+                                        : root.net-mode == 1 && !root.room-available ? @tr("This build has no multiplayer rooms.")
                                         : root.net-mode == 1 && root.room-error != "" ? @tr("Cannot join the room: {}", root.room-error)
                                         : root.net-mode == 1 ? @tr("The first player in the room hosts; the others fly as wingmen. Join the room to meet them before you fly.")
                                         : root.net-mode == 2 ? @tr("Wingmen join this computer's address, on TCP port 13255.")
                                         : root.net-mode == 3 ? @tr("The host's name or IP address, with :port when it is not 13255.")
                                         : @tr("Fly co-op with dosbox3d's Wing Commander multiplayer: the host runs the mission, each wingman flies their own ship.");
-                                    color: root.net-ready && !root.room-problem ? Palette.foreground : #b45f06;
-                                    opacity: root.net-ready && !root.room-problem ? 0.65 : 1;
+                                    color: root.net-ready && !root.room-problem && root.hall-error == "" ? Palette.foreground : #b45f06;
+                                    opacity: root.net-ready && !root.room-problem && root.hall-error == "" ? 0.65 : 1;
                                     font-size: 12px;
                                     wrap: word-wrap;
                                     vertical-stretch: 0;
+                                }
+                            }
+                        }
+
+                        // In a room, the lobby's chat is the room box's other one.
+                        if root.hall-in && !root.room-joined: GroupBox {
+                            title: @tr("Public lobby");
+                            vertical-stretch: 1;
+
+                            VerticalLayout {
+                                spacing: 8px;
+
+                                ChatLog {
+                                    vertical-stretch: 1;
+                                    min-height: 90px;
+                                    lines: root.hall-lines;
+                                }
+
+                                ChatInput {
+                                    placeholder: @tr("Say something to the lobby");
+                                    said(text) => {
+                                        root.hall-chat(text)
+                                    }
                                 }
                             }
                         }
@@ -916,56 +1082,31 @@ export component LauncherWindow inherits Window {
                                         horizontal-stretch: 1;
                                         spacing: 8px;
 
-                                        Rectangle {
+                                        ChatLog {
                                             vertical-stretch: 1;
                                             min-height: 90px;
-                                            border-width: 1px;
-                                            border-color: Palette.border;
-                                            border-radius: 4px;
-                                            background: Palette.alternate-background;
-
-                                            chat-scroll := ScrollView {
-                                                width: 100%;
-                                                height: 100%;
-                                                content-width: self.visible-width;
-                                                content-height: max(self.visible-height, chat-log.preferred-height);
-                                                // The newest line shows.
-                                                changed content-height => {
-                                                    self.content-y = min(0px, self.visible-height - self.content-height);
-                                                }
-
-                                                chat-log := VerticalLayout {
-                                                    width: chat-scroll.visible-width;
-                                                    padding: 6px;
-                                                    spacing: 2px;
-                                                    alignment: start;
-
-                                                    for line in root.room-lines: Text {
-                                                        text: line;
-                                                        color: Palette.foreground;
-                                                        wrap: word-wrap;
-                                                    }
-                                                }
-                                            }
+                                            lines: root.room-chat-hall ? root.hall-lines : root.room-lines;
                                         }
 
                                         HorizontalLayout {
                                             spacing: 8px;
 
-                                            chat-input := LineEdit {
-                                                horizontal-stretch: 1;
-                                                placeholder-text: @tr("Say something to the room");
-                                                accepted(text) => {
-                                                    root.room-chat(text);
-                                                    self.text = "";
-                                                }
+                                            if root.hall-in: ComboBox {
+                                                horizontal-stretch: 0;
+                                                model: [@tr("Room"), @tr("Lobby")];
+                                                current-index <=> root.room-chat-view;
                                             }
 
-                                            Button {
-                                                text: @tr("Send");
-                                                clicked => {
-                                                    root.room-chat(chat-input.text);
-                                                    chat-input.text = "";
+                                            ChatInput {
+                                                horizontal-stretch: 1;
+                                                placeholder: root.room-chat-hall ? @tr("Say something to the lobby")
+                                                    : @tr("Say something to the room");
+                                                said(text) => {
+                                                    if root.room-chat-hall {
+                                                        return root.hall-chat(text);
+                                                    }
+                                                    root.room-chat(text);
+                                                    return true;
                                                 }
                                             }
                                         }
