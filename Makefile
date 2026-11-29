@@ -924,28 +924,33 @@ $(MODERN_OUT_DIR)/obj/port/audio/mt32.o: MODERN_CPPFLAGS += -Ithird_party/munt
 NANOPB_CPPFLAGS = -Ithird_party/nanopb -DPB_ENABLE_MALLOC=1
 $(MODERN_NET_OBJS): MODERN_CPPFLAGS += $(NANOPB_CPPFLAGS)
 
+# nanopb is a submodule.
+$(MODERN_NANOPB_SRCS):
+	@echo "third_party/nanopb is empty; run 'git submodule update --init --recursive'." >&2
+	@exit 1
+
 # Rooms (lobbylink's WebRTC rooms, the browser's only way to play) link
-# wclobby, a Rust static library that cargo builds; they are in every build
-# where cargo is, as modern-gui's is. MODERN_LOBBY=0 leaves them out.
-MODERN_LOBBY ?= $(if $(shell command -v cargo 2>/dev/null),1,0)
-WCLOBBY_DIR = third_party/wclobby
+# wclobby, C++ on lobbylink's C++ client, libdatachannel and Mbed TLS
+# (src/port/net/wclobby), which CMake builds; they are in every build where
+# CMake is. MODERN_LOBBY=0 leaves them out.
+MODERN_LOBBY ?= $(if $(shell command -v $(MODERN_CMAKE) 2>/dev/null),1,0)
+WCLOBBY_DIR = src/port/net/wclobby
 WCLOBBY_TARGET_DIR = $(MODERN_OUT_DIR)/wclobby
-WCLOBBY_LIB = $(WCLOBBY_TARGET_DIR)/release/libwclobby.a
-# What the static library needs from the system, as cargo says it: rustc's
-# native-static-libs and the build scripts' search paths (Windows' import
-# libraries come in crates).
+# Touched when CMake rebuilds any of the libraries.
+WCLOBBY_STAMP = $(WCLOBBY_TARGET_DIR)/libraries.stamp
+# The submodules it builds them from.
+WCLOBBY_SUBMODULES = third_party/lobbylink third_party/libdatachannel/deps/libjuice \
+	third_party/libdatachannel/deps/usrsctp third_party/libdatachannel/deps/plog \
+	third_party/mbedtls third_party/utf8proc third_party/certifi
+# The static libraries in link order, and what they need from the system.
 WCLOBBY_LINK = $(WCLOBBY_TARGET_DIR)/link-flags
 MODERN_NET_LOBBY_FLAG = $(MODERN_OUT_DIR)/net-lobby.flag
 ifeq ($(MODERN_LOBBY),1)
-MODERN_NET_LIBS = $(abspath $(WCLOBBY_LIB)) $$(cat $(WCLOBBY_LINK))
-MODERN_GUI_NET_LIBS = $(abspath $(WCLOBBY_LIB))
-ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
-MODERN_GUI_NET_LIBS = $(shell cygpath -m $(abspath $(WCLOBBY_LIB)))
-endif
-MODERN_GUI_NET_LIBS := $(MODERN_GUI_NET_LIBS);$$(tr ' ' ';' < $(WCLOBBY_LINK))
+MODERN_NET_LIBS = $$(cat $(WCLOBBY_LINK))
+MODERN_GUI_NET_LIBS = $$(tr ' ' ';' < $(WCLOBBY_LINK))
 MODERN_NET_LOBBY_OBJS = $(addprefix $(MODERN_OUT_DIR)/obj/port/net/,transport.o lobby.o)
-$(MODERN_NET_LOBBY_OBJS): MODERN_CPPFLAGS += -DSDL_NET_LOBBY=1 -I$(WCLOBBY_DIR)/include
-$(MODERN_NET_LOBBY_OBJS): $(WCLOBBY_LIB)
+$(MODERN_NET_LOBBY_OBJS): MODERN_CPPFLAGS += -DSDL_NET_LOBBY=1 -Ithird_party/wclobby/include
+$(MODERN_NET_LOBBY_OBJS): $(WCLOBBY_STAMP)
 endif
 $(addprefix $(MODERN_OUT_DIR)/obj/port/net/,transport.o lobby.o): $(MODERN_NET_LOBBY_FLAG)
 
@@ -954,22 +959,26 @@ $(MODERN_NET_LOBBY_FLAG): FORCE
 	@mkdir -p $(dir $@)
 	@echo $(MODERN_LOBBY) | cmp -s - $@ || echo $(MODERN_LOBBY) > $@
 
-$(WCLOBBY_LIB): $(wildcard $(WCLOBBY_DIR)/src/*.rs $(WCLOBBY_DIR)/Cargo.*) \
-		$(shell find third_party/lobbylink/clients/rust -name '*.rs' -o -name Cargo.toml 2>/dev/null)
-	@command -v cargo >/dev/null 2>&1 || { \
-		echo "MODERN_LOBBY=1 needs Rust's cargo to build wclobby." >&2; \
+# CMake works out what to rebuild, so ask it every time.
+$(WCLOBBY_STAMP): FORCE
+	@command -v $(MODERN_CMAKE) >/dev/null 2>&1 || { \
+		echo "MODERN_LOBBY=1 needs CMake to build wclobby." >&2; \
 		exit 1; \
 	}
-	@mkdir -p $(WCLOBBY_TARGET_DIR)
-	cargo rustc --release --locked --manifest-path $(WCLOBBY_DIR)/Cargo.toml \
-		--target-dir $(WCLOBBY_TARGET_DIR) -- --print native-static-libs \
-		2> $(WCLOBBY_TARGET_DIR)/rustc.log || \
-		{ cat $(WCLOBBY_TARGET_DIR)/rustc.log >&2; exit 1; }
-	{ cat $(WCLOBBY_TARGET_DIR)/release/build/*/output 2>/dev/null | \
-		sed -n 's/^cargo:rustc-link-search=\(native=\)\{0,1\}\(.*\)$$/-L\2/p' | sort -u; \
-	  sed -n 's/.*native-static-libs: //p' $(WCLOBBY_TARGET_DIR)/rustc.log | \
-		sed 's/-framework \([^ ]*\)/-Wl,-framework,\1/g'; } | tr '\n' ' ' > $(WCLOBBY_LINK)
-	@touch $@
+	@for d in $(WCLOBBY_SUBMODULES); do \
+		test -n "$$(ls -A $$d 2>/dev/null)" || { \
+			echo "$$d is empty; run 'git submodule update --init --recursive'." >&2; \
+			exit 1; \
+		}; \
+	done
+	@test -f $(WCLOBBY_TARGET_DIR)/CMakeCache.txt || { \
+		echo "Configuring wclobby in $(WCLOBBY_TARGET_DIR)"; \
+		mkdir -p $(WCLOBBY_TARGET_DIR) && \
+		$(MODERN_CMAKE) -S $(WCLOBBY_DIR) -B $(WCLOBBY_TARGET_DIR) -DCMAKE_BUILD_TYPE=Release \
+			-DCMAKE_C_COMPILER="$(MODERN_CC)" -DCMAKE_CXX_COMPILER="$(MODERN_CXX)" \
+			> $(WCLOBBY_TARGET_DIR)/cmake.log || { cat $(WCLOBBY_TARGET_DIR)/cmake.log >&2; exit 1; }; \
+	}
+	$(MODERN_CMAKE) --build $(WCLOBBY_TARGET_DIR) --target wclobby-all
 
 .PHONY: FORCE
 FORCE:
@@ -997,6 +1006,14 @@ $(NET_CODEC_TEST): tests/net/codec_test.c tests/net/wc1_vectors.h \
 
 check-net: $(NET_CODEC_TEST)
 	$(NET_CODEC_TEST)
+ifeq ($(MODERN_LOBBY),1)
+# The public lobby's chat rules.
+.PHONY: check-net-chat
+check-net: check-net-chat
+check-net-chat: $(WCLOBBY_STAMP)
+	$(MODERN_CMAKE) --build $(WCLOBBY_TARGET_DIR) --target chatfilter-test
+	$(WCLOBBY_TARGET_DIR)/chatfilter-test$(MODERN_EXE_SUFFIX)
+endif
 
 $(MODERN_OUT_DIR)/obj/third_party/ymfm/%.o: third_party/ymfm/%.cpp | modern-check-deps
 	@mkdir -p $(dir $@)

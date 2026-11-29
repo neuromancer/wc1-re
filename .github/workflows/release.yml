@@ -93,6 +93,11 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+      - name: Check out the port's libraries
+        run: >-
+          git submodule update --init --recursive --depth 1
+          third_party/nanopb third_party/lobbylink third_party/libdatachannel
+          third_party/mbedtls third_party/utf8proc third_party/certifi
       - name: Install Linux dependencies
         if: matrix.platform == 'linux'
         run: |

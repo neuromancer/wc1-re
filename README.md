@@ -189,10 +189,11 @@ make -j modern-gui
 This needs Python 3.10+, a C/C++ compiler, the SDL2 and LZO2 development
 packages, CMake, Rust, and a C++20 compiler; the game is written to
 `out-modern/`. `make -j` rebuilds the original `WC1.EXE`. Multiplayer rooms
-need Rust's cargo, which builds their client; without it (or with
-`MODERN_LOBBY=0`) `make modern` leaves them out. `make check-net` tests the
-network messages, and `tests/net/crossplay.sh` flies the port with the
-browser version in a room on the live lobby server.
+are C and C++ throughout (lobbylink's C++ client on libdatachannel and Mbed
+TLS, submodules under `third_party/`), and CMake builds them; without CMake
+(or with `MODERN_LOBBY=0`) `make modern` leaves them out. `make check-net` tests the network messages and the public lobby's
+chat rules, and `tests/net/crossplay.sh` flies the port with the browser
+version in a room on the live lobby server.
 
 On Debian and Ubuntu, the packages are:
 

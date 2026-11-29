@@ -1,6 +1,0 @@
-lobbylink's Rust client, the room client that wclobby uses, is copied from lobbylink b75512b0b9, the commit dosbox3d 4901b93a73 pins by bin/sync-wcnet.py.
-
-The files are unmodified: clients/rust/Cargo.toml, clients/rust/src/, LICENSE.
-Run the script again to update them rather than editing them here.
-
-lobbylink is under the licence in LICENSE.

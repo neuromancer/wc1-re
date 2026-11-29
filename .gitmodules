@@ -7,3 +7,30 @@
 [submodule "compilers/uasm"]
 	path = compilers/uasm
 	url = https://github.com/neuviemeporte/UASM.git
+[submodule "third_party/lobbylink"]
+	path = third_party/lobbylink
+	url = https://github.com/danielrh/lobbylink.git
+	shallow = true
+	branch = master
+[submodule "third_party/libdatachannel"]
+	path = third_party/libdatachannel
+	url = https://github.com/fireflyk64/libdatachannel.git
+	shallow = true
+	branch = wc1
+[submodule "third_party/mbedtls"]
+	path = third_party/mbedtls
+	url = https://github.com/fireflyk64/mbedtls.git
+	shallow = true
+	branch = wc1-4.3.0
+[submodule "third_party/utf8proc"]
+	path = third_party/utf8proc
+	url = https://github.com/JuliaStrings/utf8proc.git
+	shallow = true
+[submodule "third_party/certifi"]
+	path = third_party/certifi
+	url = https://github.com/certifi/python-certifi.git
+	shallow = true
+[submodule "third_party/nanopb"]
+	path = third_party/nanopb
+	url = https://github.com/nanopb/nanopb.git
+	shallow = true

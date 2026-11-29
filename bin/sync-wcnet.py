@@ -2,15 +2,15 @@
 """Copy dosbox3d's Wing Commander multiplayer definitions into this tree.
 
 The SDL2 port plays in the same rooms as dosbox3d's WC1 multiplayer, so it
-takes its protocol and its room client from there rather than keeping copies
-of its own:
+takes its protocol and its room library's contract from there rather than
+keeping copies of its own:
 
     python3 bin/sync-wcnet.py /path/to/dosbox3d [--ref origin/retrovega]
 
 - src/port/net/wc1.proto: the messages and fields of dosbox3d's src/wc.proto
   that WC1 uses, with their names and numbers;
-- third_party/wclobby/: the C ABI over lobbylink's Rust client;
-- third_party/lobbylink/: that client, at the commit dosbox3d pins;
+- third_party/wclobby/include/wclobby.h: wclobby's C API, which
+  src/port/net/wclobby implements in C++ on lobbylink's C++ client;
 - tests/net/wc1_vectors.h: libprotobuf's encoding (protoc's, against the
   full wc.proto, and against it with its repeated numbers packed) of each
   message in tests/net/wc1_samples.txt.
@@ -33,7 +33,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PROTO_OUT = ROOT / "src/port/net/wc1.proto"
 WCLOBBY_OUT = ROOT / "third_party/wclobby"
-LOBBYLINK_OUT = ROOT / "third_party/lobbylink"
 SAMPLES = ROOT / "tests/net/wc1_samples.txt"
 VECTORS_OUT = ROOT / "tests/net/wc1_vectors.h"
 
@@ -67,8 +66,7 @@ SCALARS = {
     "bytes",
 }
 
-WCLOBBY_FILES = ["Cargo.toml", "Cargo.lock", "README.md", "include/", "src/"]
-LOBBYLINK_FILES = ["clients/rust/Cargo.toml", "clients/rust/src/"]
+WCLOBBY_FILES = ["include/wclobby.h"]
 FIELD_RE = re.compile(r"^\s*(optional|required|repeated)\s+([\w.]+)\s+(\w+)\s*=")
 
 
@@ -257,16 +255,6 @@ def main():
     repo = args.dosbox3d
     commit = git(repo, "rev-parse", "--verify", args.ref + "^{commit}").decode().strip()
     origin = f"dosbox3d {commit[:10]}"
-    tree_line = git(repo, "ls-tree", commit, "lobbylink").decode().split()
-    if len(tree_line) < 3 or tree_line[1] != "commit":
-        sys.exit("sync-wcnet: that dosbox3d commit pins no lobbylink submodule")
-    lobby_commit = tree_line[2]
-    lobby_repo = repo / "lobbylink"
-    try:
-        git(lobby_repo, "cat-file", "-e", lobby_commit + "^{commit}")
-    except subprocess.CalledProcessError:
-        sys.exit(f"sync-wcnet: {lobby_repo} lacks lobbylink {lobby_commit[:10]}; "
-                 "run `git submodule update --init lobbylink` there")
 
     source = git(repo, "show", f"{commit}:src/wc.proto").decode()
     wanted = {
@@ -276,24 +264,14 @@ def main():
 
     wclobby = archive(repo, commit, ["wclobby/" + f for f in WCLOBBY_FILES])
     wanted.update(tree(wclobby, "wclobby/", WCLOBBY_OUT, {
-        "README.wc1": readme("wclobby", "the C ABI over lobbylink's Rust client",
+        "README.wc1": readme("wclobby's C API", "the contract src/port/net/wclobby implements",
                              origin + " (its wclobby/ directory)", WCLOBBY_FILES,
                              "wclobby is under the GNU General Public License, version 2 or later,\n"
-                             "as dosbox3d is (Cargo.toml).").encode(),
-    }))
-    lobby = archive(lobby_repo, lobby_commit, LOBBYLINK_FILES + ["LICENSE"])
-    license_text = lobby.pop("LICENSE")
-    wanted.update(tree(lobby, "", LOBBYLINK_OUT, {
-        "LICENSE": license_text,
-        "README.wc1": readme("lobbylink's Rust client",
-                             "the room client that wclobby uses",
-                             f"lobbylink {lobby_commit[:10]}, the commit {origin} pins",
-                             LOBBYLINK_FILES + ["LICENSE"],
-                             "lobbylink is under the licence in LICENSE.").encode(),
+                             "as dosbox3d is.").encode(),
     }))
 
     stale = []
-    for out_dir in (WCLOBBY_OUT, LOBBYLINK_OUT):
+    for out_dir in (WCLOBBY_OUT,):
         if out_dir.exists():
             stale += [p for p in out_dir.rglob("*") if p.is_file() and p not in wanted]
     changed = [p for p, data in sorted(wanted.items())
