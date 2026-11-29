@@ -1342,13 +1342,8 @@ unsigned int IsVectorWithinRange(FixedVector *vector, short range)
 {
     int magnitude = Vector_magnitude(vector);
 
-#ifdef SDL_PORT
-    /* Two big radii sum past a short's range to a negative one, which C
-       will not shift: multiply, as the original's shl does. */
+    /* range can be negative, which C will not shift: multiply instead. */
     if (abs(range * 0x100) >= magnitude)
-#else
-    if (abs(range << 8) >= magnitude)
-#endif
         return 1;
     return 0;
 }
