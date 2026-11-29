@@ -18,8 +18,8 @@
  *      "incoming connections" the way a TCP listener does, and a client
  *      can reconnect over the same link after a hangup.
  *
- *  Reliable messages starting with "WCL\x01" (the browser page's lobby) are
- *  dropped as they arrive: they never reach an inbox.
+ *  Reliable messages starting with "WCL\x01" (the browser page's lobby) never
+ *  reach a player's inbox: wclobby_recv_page reads them, from every player.
  *
  *  Everything blocks on a background thread that owns the WebRTC stack;
  *  timeouts are in milliseconds, <0 = wait forever, 0 = poll.
@@ -116,6 +116,12 @@ int wclobby_recv_best_effort(wclobby_t *h, uint16_t from, uint32_t gen, wclobby_
  * recv/send start failing) and bumps the generation locally.  The physical
  * link stays up for a later wclobby_open/wclobby_accept. */
 void wclobby_hangup(wclobby_t *h, uint16_t player, uint32_t gen);
+
+/* The browser page's lobby messages ("WCL\x01" and JSON: its hello, chat and
+ * start), from any player, the newest 256 kept: 1 with one (*from_out its
+ * sender; free *out with wclobby_buf_free), 0 at the timeout, -1 once closed.
+ * A native lobby sends its own with wclobby_send. */
+int wclobby_recv_page(wclobby_t *h, int32_t timeout_ms, uint16_t *from_out, wclobby_buf_t *out);
 
 #ifdef __cplusplus
 }

@@ -173,6 +173,9 @@ int SdlNetApplyingReport(void);
 void SdlNetSetApplyingReport(int applying);
 void SdlNetShowChat(const char *callsign, const char *text, int shipId);
 
+/* lobby.c: the room's handle, for the session's streams. */
+void *SdlNetLobbyRoom(void);
+
 /* replay.c */
 void SdlNetReplayEvent(const wcnet_Event *event, int fromClient);
 void SdlNetResetReplays(void);

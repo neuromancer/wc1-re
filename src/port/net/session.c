@@ -2,6 +2,7 @@
  * handshake, the frame exchange at each flight frame's top, the shared
  * endings and the score. Network ids are the host's ship slots. */
 #include "wc1.h"
+#include "net/lobby.h"
 #include "net/net.h"
 #include "net/net_internal.h"
 
@@ -2324,6 +2325,10 @@ static void NetServerMissionStarting(void)
 {
     int i;
 
+    /* The room's pages start with the host, on its mission. */
+    SdlNetLobbySetMission(stCampaignState.currentSeries, stCampaignState.currentMission);
+    SdlNetLobbyStart();
+    SdlNetLobbySetFlying(1);
     NetLiven();
     bNetWithinBriefedMission = 1;
     nNetLastMission = stCampaignState.currentMission;
@@ -2349,6 +2354,7 @@ static void NetClientMissionStarting(void)
 {
     wcnet_NetworkMessage msg;
 
+    SdlNetLobbySetFlying(1);
     NetLiven();
     bNetWithinBriefedMission = 1;
     bNetRestarted = 1;
@@ -2629,6 +2635,14 @@ void SdlNetTick(void)
     now = SdlNetNowMs();
     if (stNetConfig.autoKeys)
         NetAutoKeys(now);
+    if (now >= next && SdlNetLobbyJoined()) {
+        char line[160];
+
+        SdlNetLobbyPoll();
+        while (SdlNetLobbyTakeLine(line, sizeof(line)))
+            if (bNetInFlight)
+                SdlNetShowChat(NULL, line, -1);
+    }
     if (now < next)
         return;
     next = now + 50.0;

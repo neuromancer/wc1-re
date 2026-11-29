@@ -670,6 +670,7 @@ MODERN_NET_SRCS = \
 	src/port/net/chat.c \
 	src/port/net/hooks.c \
 	src/port/net/link.c \
+	src/port/net/lobby.c \
 	src/port/net/replay.c \
 	src/port/net/session.c \
 	src/port/net/transport.c \
@@ -835,6 +836,7 @@ $(MODERN_GUI_TARGET): $(MODERN_GUI_GAME_OBJS) $(MODERN_GUI_SRCS) Makefile | $(SW
 		-DCMAKE_CXX_COMPILER="$(MODERN_CXX)" \
 		-DCMAKE_BUILD_TYPE=$(MODERN_GUI_BUILD_TYPE) \
 		-DWC1_GAME_OBJECTS="$(subst $(MODERN_SPACE),;,$(MODERN_GUI_CMAKE_OBJECTS))" \
+		-DWC1_GAME_LIBRARIES="$(subst $(MODERN_SPACE),;,$(strip $(MODERN_GUI_NET_LIBS)))" \
 		-DWC1_GAME_SANITIZERS=$(if $(MODERN_SANITIZER_FLAGS),ON,OFF) \
 		-DWC1_GUI_OUTPUT_DIRECTORY="$(abspath $(MODERN_OUT_DIR))" \
 		$$(cat $(MODERN_GUI_BUILD_DIR)/moved-cmake-args 2>/dev/null) \
@@ -923,15 +925,16 @@ NANOPB_CPPFLAGS = -Ithird_party/nanopb -DPB_ENABLE_MALLOC=1
 $(MODERN_NET_OBJS): MODERN_CPPFLAGS += $(NANOPB_CPPFLAGS)
 
 # Rooms (lobbylink's WebRTC rooms, the browser's only way to play) link
-# wclobby, a Rust static library: MODERN_LOBBY=1 builds it with cargo.
-MODERN_LOBBY ?= 0
+# wclobby, a Rust static library that cargo builds; they are in every build
+# where cargo is, as modern-gui's is. MODERN_LOBBY=0 leaves them out.
+MODERN_LOBBY ?= $(if $(shell command -v cargo 2>/dev/null),1,0)
 WCLOBBY_DIR = third_party/wclobby
 WCLOBBY_TARGET_DIR = $(MODERN_OUT_DIR)/wclobby
 WCLOBBY_LIB = $(WCLOBBY_TARGET_DIR)/release/libwclobby.a
 WCLOBBY_SYSTEM_LIBS = -lpthread -lm -ldl
 ifeq ($(UNAME_S),Darwin)
-WCLOBBY_SYSTEM_LIBS = -framework Security -framework CoreFoundation \
-	-framework SystemConfiguration
+WCLOBBY_SYSTEM_LIBS = -Wl,-framework,Security -Wl,-framework,CoreFoundation \
+	-Wl,-framework,SystemConfiguration
 endif
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 WCLOBBY_SYSTEM_LIBS = -lws2_32 -luserenv -lbcrypt -lntdll -lcrypt32 -lsecur32
@@ -939,11 +942,16 @@ endif
 MODERN_NET_LOBBY_FLAG = $(MODERN_OUT_DIR)/net-lobby.flag
 ifeq ($(MODERN_LOBBY),1)
 MODERN_NET_LIBS = $(abspath $(WCLOBBY_LIB)) $(WCLOBBY_SYSTEM_LIBS)
-$(MODERN_OUT_DIR)/obj/port/net/transport.o: MODERN_CPPFLAGS += \
-	-DSDL_NET_LOBBY=1 -I$(WCLOBBY_DIR)/include
-$(MODERN_OUT_DIR)/obj/port/net/transport.o: $(WCLOBBY_LIB)
+MODERN_GUI_NET_LIBS = $(abspath $(WCLOBBY_LIB))
+ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
+MODERN_GUI_NET_LIBS = $(shell cygpath -m $(abspath $(WCLOBBY_LIB)))
 endif
-$(MODERN_OUT_DIR)/obj/port/net/transport.o: $(MODERN_NET_LOBBY_FLAG)
+MODERN_GUI_NET_LIBS += $(WCLOBBY_SYSTEM_LIBS)
+MODERN_NET_LOBBY_OBJS = $(addprefix $(MODERN_OUT_DIR)/obj/port/net/,transport.o lobby.o)
+$(MODERN_NET_LOBBY_OBJS): MODERN_CPPFLAGS += -DSDL_NET_LOBBY=1 -I$(WCLOBBY_DIR)/include
+$(MODERN_NET_LOBBY_OBJS): $(WCLOBBY_LIB)
+endif
+$(addprefix $(MODERN_OUT_DIR)/obj/port/net/,transport.o lobby.o): $(MODERN_NET_LOBBY_FLAG)
 
 # Rebuild the transport when MODERN_LOBBY changes.
 $(MODERN_NET_LOBBY_FLAG): FORCE

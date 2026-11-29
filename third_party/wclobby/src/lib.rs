@@ -87,6 +87,8 @@ struct Peer {
 }
 
 const BEST_EFFORT_KEPT: usize = 64;
+/// The page's lobby messages not yet read, the newest kept.
+const PAGE_MESSAGES_KEPT: usize = 256;
 
 impl Peer {
     fn new() -> Self {
@@ -127,6 +129,9 @@ struct State {
     /// The signaling WebSocket is up (new players can still join).
     signaling: bool,
     peers: Vec<Peer>,
+    /// The browser page's lobby messages ("WCL\x01"), with their senders: for
+    /// a native lobby that shows the page's roster and chat (wc1-re's).
+    page_inbox: VecDeque<(u16, Bytes)>,
 }
 
 impl State {
@@ -192,9 +197,14 @@ impl State {
 
     fn deliver(&mut self, from: u16, data: Bytes) {
         if is_lobby_message(&data) {
-            // The page's own (src/wclobby_web.js drops them here too): left in
-            // the inbox, a browser guest's hello made the host accept a peer
-            // whose game had not said a word.
+            // The page's own, kept apart (src/wclobby_web.js drops them): left
+            // in the game's inbox, a browser guest's hello made the host accept
+            // a peer whose game had not said a word.
+            self.link_up(from);
+            if self.page_inbox.len() >= PAGE_MESSAGES_KEPT {
+                self.page_inbox.pop_front();
+            }
+            self.page_inbox.push_back((from, data));
             return;
         }
         if data.is_empty() {
@@ -452,7 +462,12 @@ fn net_thread(
 
 fn spawn_hub(opts: ConnectOptions) -> Result<Hub, String> {
     let shared = Arc::new(Shared {
-        state: Mutex::new(State { closed: false, signaling: true, peers: Vec::new() }),
+        state: Mutex::new(State {
+            closed: false,
+            signaling: true,
+            peers: Vec::new(),
+            page_inbox: VecDeque::new(),
+        }),
         cv: Condvar::new(),
     });
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Ready>();
@@ -758,6 +773,43 @@ pub unsafe extern "C" fn wclobby_recv(
             let boxed: Box<[u8]> = data.to_vec().into_boxed_slice();
             let len = boxed.len();
             let raw = Box::into_raw(boxed) as *mut u8;
+            (*out).data = raw;
+            (*out).len = len;
+            1
+        }
+        Some(Err(())) => -1,
+        None => 0,
+    }
+}
+
+/// The browser page's lobby messages ("WCL\x01" and JSON), from any player:
+/// 1 with one (`*from_out` its sender), 0 at the timeout, -1 once closed.
+///
+/// # Safety
+/// `h` must be a live handle; `from_out` and `out` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn wclobby_recv_page(
+    h: *mut Hub,
+    timeout_ms: i32,
+    from_out: *mut u16,
+    out: *mut wclobby_buf,
+) -> c_int {
+    let hub = &*h;
+    let result = hub.shared.wait_until(timeout_ms, |st| {
+        if let Some(message) = st.page_inbox.pop_front() {
+            return Some(Ok(message));
+        }
+        if st.closed {
+            return Some(Err(()));
+        }
+        None
+    });
+    match result {
+        Some(Ok((from, data))) => {
+            let boxed: Box<[u8]> = data.to_vec().into_boxed_slice();
+            let len = boxed.len();
+            let raw = Box::into_raw(boxed) as *mut u8;
+            *from_out = from;
             (*out).data = raw;
             (*out).len = len;
             1

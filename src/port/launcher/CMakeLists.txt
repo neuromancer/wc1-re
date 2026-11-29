@@ -23,6 +23,8 @@ set(NFD_BUILD_SDL2_TESTS OFF CACHE BOOL "" FORCE)
 set(NFD_INSTALL OFF CACHE BOOL "" FORCE)
 set(WC1_GAME_OBJECTS "" CACHE STRING
     "Semicolon-separated game object files for the integrated launcher")
+set(WC1_GAME_LIBRARIES "" CACHE STRING
+    "Semicolon-separated libraries the game objects need (the network's rooms)")
 option(WC1_GAME_SANITIZERS
     "Link the integrated executable with the development sanitizers" OFF)
 if(UNIX AND NOT APPLE)
@@ -186,6 +188,7 @@ if(WC1_GAME_OBJECTS)
     add_executable(wc1-modern-gui ${WC1_GAME_OBJECTS})
     set_target_properties(wc1-modern-gui PROPERTIES LINKER_LANGUAGE CXX)
     target_link_libraries(wc1-modern-gui PRIVATE
+        ${WC1_GAME_LIBRARIES}
         wc1-slint-gui
         PkgConfig::WC1_SDL2
         PkgConfig::WC1_LZO2

@@ -580,16 +580,17 @@ int SdlNetLandingFacing(void)
     return SdlNetSessionRunning();
 }
 
+/* shipId -1: a line of the room's lobby, logged there already. */
 void SdlNetShowChat(const char *callsign, const char *text, int shipId)
 {
     static char line[0x60];
 
-    (void)shipId;
     if (callsign != NULL && strlen(callsign) > 1 && strcmp(callsign, "BLUEHAIR") != 0)
         SDL_snprintf(line, sizeof(line), "%s: %s", callsign, text);
     else
         SDL_snprintf(line, sizeof(line), "%s", text);
-    SdlNetLog(1, "chat: %s", line);
+    if (shipId >= 0)
+        SdlNetLog(1, "chat: %s", line);
     if (SdlNetInFlight())
         SetHudMessageText(line, 0x50, 0x50);
 }

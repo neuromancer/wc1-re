@@ -160,7 +160,7 @@ environment variables, which the launcher's **Multiplayer** choices and the
 
 | Variable | Effect |
 | --- | --- |
-| `WCROOM=code` | Meet in a lobbylink room (4 to 64 letters, digits, `-` or `_`); the first in hosts. Needs a build with `MODERN_LOBBY=1` |
+| `WCROOM=code` | Meet in a lobbylink room (4 to 64 letters, digits, `-` or `_`); the first in hosts. Browser players can only meet this way |
 | `WCHOST=address` | Join the game hosted at that address over TCP |
 | `WCNET=1` | Host over TCP |
 | `WCPORT=port` | The TCP port, 13255 by default |
@@ -184,9 +184,11 @@ make -j modern-gui
 
 This needs Python 3.10+, a C/C++ compiler, the SDL2 and LZO2 development
 packages, CMake, Rust, and a C++20 compiler; the game is written to
-`out-modern/`. `make -j` rebuilds the original `WC1.EXE`. `MODERN_LOBBY=1`
-adds multiplayer rooms (Rust's cargo builds their client), and
-`make check-net` tests the network messages.
+`out-modern/`. `make -j` rebuilds the original `WC1.EXE`. Multiplayer rooms
+need Rust's cargo, which builds their client; without it (or with
+`MODERN_LOBBY=0`) `make modern` leaves them out. `make check-net` tests the
+network messages, and `tests/net/crossplay.sh` flies the port with the
+browser version in a room on the live lobby server.
 
 On Debian and Ubuntu, the packages are:
 

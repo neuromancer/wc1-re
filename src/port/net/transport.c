@@ -5,6 +5,7 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200112L
 #endif
+#include "net/lobby.h"
 #include "net/net_internal.h"
 
 #include <errno.h>
@@ -599,7 +600,6 @@ void SdlNetCloseListener(NetListener *listener)
         return;
 #ifdef SDL_NET_LOBBY
     if (listener->lobby) {
-        wclobby_close(listener->room);
         free(listener);
         return;
     }
@@ -648,52 +648,26 @@ NetStream *SdlNetConnectTcp(const char *host, const char *port)
     return stream;
 }
 
-#ifdef SDL_NET_LOBBY
-static void NetLobbyLog(int level, const char *msg)
-{
-    SdlNetLog(level + 1, "lobby: %s", msg);
-}
-#endif
-
-/* Joins the room with that code: the first in it hosts. The handle is a
- * listener for the host and the way to the host for the others. */
+/* The room with that code, joined by the lobby (lobby.c), which keeps it
+ * for the program's run: the first in it hosts. The handle is a listener
+ * for the host and the way to the host for the others. */
 NetListener *SdlNetJoinRoom(const char *room, int *isHost)
 {
 #ifdef SDL_NET_LOBBY
-    wclobby_options_t options;
     NetListener *listener;
-    wclobby_t *handle;
-    char error[256];
-    const char *server = getenv("WCLOBBY");
-    const char *origin = getenv("WCLOBBY_ORIGIN");
-    const char *relay = getenv("WCLOBBY_RELAY");
-    const char *seats = getenv("WCPLAYERS");
+    const char *callsign = getenv("WCCALLSIGN");
 
-    memset(&options, 0, sizeof(options));
-    options.server = server != NULL && *server != '\0' ? server
-                                                       : "https://pqrstuvw.xyz/lobbylink";
-    options.code = room;
-    options.origin = origin;
-    options.create_max_players = (uint16_t)(seats != NULL && atoi(seats) >= 2 ? atoi(seats) : 2);
-    options.force_relay = relay != NULL && *relay != '\0' && *relay != '0';
-    wclobby_set_logger(NetLobbyLog);
-    error[0] = '\0';
-    handle = wclobby_connect(&options, error, sizeof(error));
-    if (handle == NULL) {
-        SdlNetLog(0, "cannot join room %s: %s", room, error);
+    if (!SdlNetLobbyJoined() && !SdlNetLobbyJoin(room, callsign))
         return NULL;
-    }
     listener = (NetListener *)calloc(1, sizeof(NetListener));
-    if (listener == NULL) {
-        wclobby_close(handle);
+    if (listener == NULL)
         return NULL;
-    }
     listener->lobby = 1;
     listener->sock = NET_BAD_SOCKET;
-    listener->room = handle;
-    *isHost = wclobby_self_id(handle) == 0;
-    SdlNetLog(1, "in room %s as player %u of %u", room, wclobby_self_id(handle),
-              wclobby_max_players(handle));
+    listener->room = (wclobby_t *)SdlNetLobbyRoom();
+    *isHost = SdlNetLobbyIsHost();
+    SdlNetLog(1, "in room %s as player %u of %u", room, wclobby_self_id(listener->room),
+              wclobby_max_players(listener->room));
     return listener;
 #else
     (void)isHost;
