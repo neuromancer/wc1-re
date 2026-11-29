@@ -89,9 +89,9 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
 
 - A resizable window, fullscreen, aspect-correct 4:3 presentation, and
   screenshots.
-- Gamepads, flight sticks and the Steam Deck, with rumble and WCAT-style
-  four-button controls; the launcher shows every binding, changes them, and
-  calibrates the joystick.
+- Gamepads, flight sticks, the Steam Deck and the Steam Controller, with
+  rumble and WCAT-style four-button controls; the launcher shows every
+  binding, changes them, and calibrates the joystick.
 - Fixes to the 1996 release, such as correctly scaled planets, static on
   knocked-out cockpit displays and landing on the *Tiger's Claw* from any
   direction; see the
@@ -123,7 +123,10 @@ The launcher's **Joystick** and **Keyboard and mouse** tabs show every binding
 and change them. In the **Custom** control mode, any gamepad or flight stick
 input can take any flight action. The **Steam Deck** mode follows the layout
 from [#32](https://github.com/neuromancer/wc1-re/issues/32), with the rear
-buttons mirroring the D-pad. **Mouse turning speed** makes a stick turn no
+buttons mirroring the D-pad. The **Steam Controller** mode shares it, with the
+right pad for yaw and pitch, A for the next target, and the grips mirroring the
+left pad's ← and →; without Steam, the game reads the controller itself.
+**Mouse turning speed** makes a stick turn no
 faster than the mouse usually does, instead of a little above the ship's
 rated speed at full push.
 
@@ -142,7 +145,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--mt32-roms=DIR`, `--mt32-model=ID`, `--mt32-check` | MT-32 ROM folder and set, and a report of what the folder holds |
 | `--flight-fps=N` | Spaceflight frame rate, 8 to 32 |
 | `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, double-resolution HUD text, Smooth spaceflight |
-| `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck` | Joystick layout |
+| `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck`, `steam-controller` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 
 ## Build from source

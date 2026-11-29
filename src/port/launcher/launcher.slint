@@ -182,6 +182,7 @@ export component LauncherWindow inherits Window {
     // fills them in when the mode is first chosen.
     in property <[int]> pad-codes;
     in property <[int]> steam-deck-codes;
+    in property <[int]> steam-controller-codes;
     callback pad-code-changed <=> pad-view.pad-code-changed;
     callback pad-reset <=> pad-view.pad-reset;
     callback custom-pad-requested();
@@ -566,7 +567,8 @@ export component LauncherWindow inherits Window {
                                     @tr("WCAT — four buttons / two axes"),
                                     @tr("WCAT — four buttons / four axes"),
                                     @tr("Custom — your own bindings"),
-                                    @tr("Steam Deck")
+                                    @tr("Steam Deck"),
+                                    @tr("Steam Controller")
                                 ];
                                 current-index <=> root.joystick-mode-index;
                             }
@@ -603,12 +605,14 @@ export component LauncherWindow inherits Window {
                             }
                             if root.joystick-mode-index == 3 && !root.swc-demo: ComboBox {
                                 horizontal-stretch: 2;
-                                model: [@tr("Automatic"), @tr("Gamepad"), @tr("Steam Deck"), @tr("ControlSource" => "Joystick")];
+                                model: [@tr("Automatic"), @tr("Gamepad"), @tr("Steam Deck"), @tr("ControlSource" => "Joystick"),
+                                    @tr("Steam Controller")];
                                 current-index <=> root.joystick-source-index;
                             }
-                            if root.joystick-mode-index == 4 && !root.swc-demo: Text {
+                            if root.joystick-mode-index >= 4 && !root.swc-demo: Text {
                                 horizontal-stretch: 2;
-                                text: @tr("Left: roll + speed · Right: yaw + pitch");
+                                text: root.joystick-mode-index == 4 ? @tr("Left: roll + speed · Right: yaw + pitch")
+                                    : @tr("Stick: roll + speed · Right pad: yaw + pitch");
                                 wrap: word-wrap;
                                 vertical-alignment: center;
                                 color: Palette.foreground;
@@ -682,7 +686,8 @@ export component LauncherWindow inherits Window {
                                 joystick-mode: root.joystick-mode-index;
                                 joystick-source: root.joystick-source-index;
                                 joystick-axes: root.joystick-axes-index;
-                                pad-codes: root.joystick-mode-index == 4 ? root.steam-deck-codes : root.pad-codes;
+                                pad-codes: root.joystick-mode-index == 4 ? root.steam-deck-codes
+                                    : root.joystick-mode-index == 5 ? root.steam-controller-codes : root.pad-codes;
                                 pad-device: root.pad-device;
                                 pad-held: root.pad-held;
                                 pad-axis-values: root.pad-axis-values;

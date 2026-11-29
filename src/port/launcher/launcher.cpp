@@ -631,9 +631,10 @@ std::shared_ptr<slint::VectorModel<int>> pad_codes(const LauncherWindow &window,
     }
     for (int control = 0; control < SDL_PAD_CONTROLS; ++control) {
         const size_t axis = static_cast<size_t>(control - SDL_PAD_STICK_AXIS);
+        const int source = window.get_joystick_source_index();
         const std::string function = control < SDL_PAD_GAMEPAD_CONTROLS &&
-                window.get_joystick_source_index() == SDL_PAD_SOURCE_STEAM_DECK
-            ? SdlSteamDeckPadFunction(control)
+                (source == SDL_PAD_SOURCE_STEAM_DECK || source == SDL_PAD_SOURCE_STEAM_CONTROLLER)
+            ? SdlPresetPadFunction(source, control)
             : control >= SDL_PAD_STICK_AXIS && !named.empty()
             ? (axis < named.size() ? named[axis] : std::string())
             : SdlDefaultPadFunction(control, axes);
@@ -663,9 +664,15 @@ void prepare_pad(const slint::ComponentHandle<LauncherWindow> &window, std::stri
 {
     window->set_pad_codes(pad_codes(*window, window->get_joystick_axes_index(), saved));
     std::vector<int> deck(SDL_PAD_GAMEPAD_CONTROLS);
-    for (int control = 0; control < SDL_PAD_GAMEPAD_CONTROLS; ++control)
-        deck[control] = pad_code(*window, control, SdlSteamDeckPadFunction(control)).value_or(-1);
+    std::vector<int> steamController(SDL_PAD_GAMEPAD_CONTROLS);
+    for (int control = 0; control < SDL_PAD_GAMEPAD_CONTROLS; ++control) {
+        deck[control] = pad_code(*window, control,
+            SdlPresetPadFunction(SDL_PAD_SOURCE_STEAM_DECK, control)).value_or(-1);
+        steamController[control] = pad_code(*window, control,
+            SdlPresetPadFunction(SDL_PAD_SOURCE_STEAM_CONTROLLER, control)).value_or(-1);
+    }
     window->set_steam_deck_codes(std::make_shared<slint::VectorModel<int>>(std::move(deck)));
+    window->set_steam_controller_codes(std::make_shared<slint::VectorModel<int>>(std::move(steamController)));
     window->on_custom_pad_requested([self = slint::ComponentWeakHandle<LauncherWindow>(window), &kept]() {
         const auto launcher = self.lock();
         if (!launcher || kept)
@@ -1013,8 +1020,16 @@ public:
 private:
     void tick()
     {
-        joysticks.use_raw(window->get_joystick_mode_index() == SDL_LAUNCHER_JOYSTICK_CUSTOM &&
-            window->get_joystick_source_index() == SDL_PAD_SOURCE_JOYSTICK);
+        const int mode = window->get_joystick_mode_index();
+        const int source = mode == SDL_LAUNCHER_JOYSTICK_STEAM_DECK ? SDL_PAD_SOURCE_STEAM_DECK
+            : mode == SDL_LAUNCHER_JOYSTICK_STEAM_CONTROLLER ? SDL_PAD_SOURCE_STEAM_CONTROLLER
+            : mode == SDL_LAUNCHER_JOYSTICK_CUSTOM ? window->get_joystick_source_index()
+            : SDL_PAD_SOURCE_AUTO;
+
+        // As the game: SDL reads a Steam Controller itself only when asked.
+        if (source == SDL_PAD_SOURCE_STEAM_CONTROLLER)
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
+        joysticks.use_raw(source == SDL_PAD_SOURCE_JOYSTICK);
         joysticks.update();
         const auto names = joysticks.names();
         if (names != shownNames) {
@@ -1027,10 +1042,7 @@ private:
             slot = 1 - slot;
             window->set_pad_slot(slot);
         }
-        const PadSnapshot next = joysticks.snapshot(slot,
-            window->get_joystick_mode_index() == SDL_LAUNCHER_JOYSTICK_STEAM_DECK ||
-            (window->get_joystick_mode_index() == SDL_LAUNCHER_JOYSTICK_CUSTOM &&
-             window->get_joystick_source_index() == SDL_PAD_SOURCE_STEAM_DECK));
+        const PadSnapshot next = joysticks.snapshot(slot, source);
         const bool sameDevice = next.connected && previous.connected && slot == previousSlot &&
                                 next.mapped == previous.mapped && next.name == previous.name;
         publish(next);
@@ -1350,7 +1362,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     options->joystickMouseTurning = window->get_joystick_mouse_turning();
     options->joystickMode = std::max(0, window->get_joystick_mode_index());
     options->joystickSource = std::clamp(window->get_joystick_source_index(),
-        static_cast<int>(SDL_PAD_SOURCE_AUTO), static_cast<int>(SDL_PAD_SOURCE_JOYSTICK));
+        static_cast<int>(SDL_PAD_SOURCE_AUTO), static_cast<int>(SDL_PAD_SOURCE_STEAM_CONTROLLER));
     options->joystickAxes = std::max(0, window->get_joystick_axes_index());
     if (padBindingsKept) {
         const auto padBindings = pad_bindings(*window);

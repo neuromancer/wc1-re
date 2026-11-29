@@ -3,12 +3,14 @@
 import { Palette } from "std-widgets.slint";
 import { Connector } from "control_connector.slint";
 
-struct DeckRow {
+export struct DeckRow {
     control: int,
     name: string,
 }
 
-component DeckBindings inherits Rectangle {
+// A box of bindings with one leader to its control; the Steam Controller's
+// view shares it.
+export component DeckBindings inherits Rectangle {
     in property <string> title;
     in property <[DeckRow]> rows;
     in property <length> name-width: 24px;

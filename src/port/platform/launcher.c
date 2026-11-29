@@ -7,7 +7,8 @@
 #include <string.h>
 
 static const char *const g_apszSdlLauncherJoystickModes[] = {
-    "original", "4button-2axis", "4button-4axis", "custom", "steam-deck"
+    "original", "4button-2axis", "4button-4axis", "custom", "steam-deck",
+    "steam-controller"
 };
 
 static const char *const g_apszSdlLauncherMusic[] = {
@@ -305,7 +306,7 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
     nLaunchCampaign = bLaunchSm15 ? 2 : options->campaign;
     nPilotTransferState = options->transferPilot != 0;
     if (options->joystickMode < SDL_LAUNCHER_JOYSTICK_ORIGINAL ||
-        options->joystickMode > SDL_LAUNCHER_JOYSTICK_STEAM_DECK ||
+        options->joystickMode > SDL_LAUNCHER_JOYSTICK_STEAM_CONTROLLER ||
         options->joystickAxes < SDL_LAUNCHER_AXES_TWIN_STICK_ROLL ||
         options->joystickAxes > SDL_LAUNCHER_AXES_RUDDER_ROLL) {
         fprintf(stderr, "Invalid launcher joystick options.\n");

@@ -1864,3 +1864,55 @@ msgstr "Conecta un joystick para ver sus entradas, o edita las asignaciones sin 
 msgctxt "LauncherWindow"
 msgid "Automatic"
 msgstr "Automático"
+
+msgctxt "LauncherWindow"
+msgid "Steam Controller"
+msgstr "Steam Controller"
+
+msgctxt "LauncherWindow"
+msgid "Stick: roll + speed · Right pad: yaw + pitch"
+msgstr "Palanca: alabeo + velocidad · Panel der.: guiñada + cabeceo"
+
+msgctxt "ControlsView"
+msgid "SWC keeps the WCAT four-axis layout in the Steam Controller mode."
+msgstr "SWC mantiene la asignación WCAT de cuatro ejes en el modo Steam Controller."
+
+msgctxt "ControlsView"
+msgid "Click a binding or press its control to change it. The grips mirror the left pad's ← and →."
+msgstr "Haz clic en una asignación o pulsa su control para cambiarla. Los botones traseros comparten ← y → del panel izquierdo."
+
+msgctxt "ControlsView"
+msgid "Without Steam, the game reads the controller itself; with Steam Input, assign the left grip to ← and the right grip to →. The right pad's click (R3) reaches the game only through Steam Input. In communications, ↑/↓ choose, → sends and ← closes. Y answers Yes; Back is Escape outside flight."
+msgstr "Sin Steam, el juego lee el mando por sí mismo; con Steam Input, asigna el botón trasero izquierdo a ← y el derecho a →. El clic del panel derecho (R3) solo llega al juego a través de Steam Input. En comunicaciones, ↑/↓ eligen, → envía y ← cierra. Y responde Sí; Back es Escape fuera del vuelo."
+
+msgctxt "SteamControllerView"
+msgid "Left shoulder buttons"
+msgstr "Botones LB / LT"
+
+msgctxt "SteamControllerView"
+msgid "Left pad"
+msgstr "Panel izquierdo"
+
+msgctxt "SteamControllerView"
+msgid "Stick"
+msgstr "Palanca"
+
+msgctxt "SteamControllerView"
+msgid "Left grip / pad"
+msgstr "Trasero izquierdo / panel"
+
+msgctxt "SteamControllerView"
+msgid "Right shoulder buttons"
+msgstr "Botones RB / RT"
+
+msgctxt "SteamControllerView"
+msgid "Right pad"
+msgstr "Panel derecho"
+
+msgctxt "SteamControllerView"
+msgid "Buttons"
+msgstr "Botones"
+
+msgctxt "SteamControllerView"
+msgid "Right grip / pad"
+msgstr "Trasero derecho / panel"

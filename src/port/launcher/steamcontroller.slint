@@ -1,0 +1,267 @@
+// SC Controller's Steam Controller drawing, with the preset's labels, or the
+// Custom mode's, supplied by the same bindings as the game. See
+// third_party/sc-controller/README.md for the artwork's source.
+import { Palette } from "std-widgets.slint";
+import { DeckBindings } from "steamdeck.slint";
+
+export component SteamControllerView inherits Rectangle {
+    min-height: max(left-grip.y + left-grip.height, right-grip.y + right-grip.height,
+        pad.y + pad.height);
+    in property <[bool]> held;
+    in property <bool> editable;
+    callback control-clicked(int, string);
+    pure callback binding(int) -> string;
+    property <length> centre-width: min(390px, root.width * 0.43);
+    property <length> side-width: (root.width - root.centre-width - 24px) / 2;
+    // sc.svg is 446x345 drawing units; its AREA_* rectangles give the anchors.
+    property <float> scale: root.centre-width / 446px;
+    property <brush> lit: Palette.accent-background.with-alpha(0.4);
+
+    pure function at-x(drawing-x: float) -> length {
+        return pad.x + drawing-x * 1px * root.scale;
+    }
+
+    pure function at-y(drawing-y: float) -> length {
+        return pad.y + drawing-y * 1px * root.scale;
+    }
+
+    back := DeckBindings {
+        x: pad.x;
+        y: 0px;
+        width: (root.centre-width - 8px) / 2;
+        height: self.preferred-height;
+        exit-bottom: true;
+        name-width: 42px;
+        target-x: root.at-x(185.9);
+        target-y: root.at-y(104.7);
+        rows: [ { control: 8, name: "Back" } ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    start := DeckBindings {
+        x: pad.x + pad.width - self.width;
+        y: 0px;
+        width: back.width;
+        height: self.preferred-height;
+        exit-bottom: true;
+        name-width: 42px;
+        target-x: root.at-x(262.0);
+        target-y: root.at-y(104.7);
+        rows: [ { control: 9, name: "Start" } ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    pad := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: max(back.y + back.height, start.y + start.height) + 8px;
+        width: root.centre-width;
+        height: self.width * 345 / 446;
+
+        // The trackpads light when any of their directions is held, the
+        // stick on either axis or its click.
+        for area in [
+            { x: 42.0, y: 47.0, size: 117.0, lit: root.held[12] || root.held[13] || root.held[14] || root.held[15] },
+            { x: 289.0, y: 47.0, size: 118.0, lit: root.held[18] || root.held[19] || root.held[11] },
+            { x: 135.0, y: 139.0, size: 72.0, lit: root.held[16] || root.held[17] || root.held[10] },
+        ]: Rectangle {
+            x: area.x * 1px * root.scale;
+            y: area.y * 1px * root.scale;
+            width: area.size * 1px * root.scale;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: area.lit ? root.lit : transparent;
+        }
+        for shoulder in [
+            { x: 58.0, y: 3.0, w: 72.0, h: 9.0, control: 6 },
+            { x: 54.0, y: 12.0, w: 88.0, h: 16.0, control: 4 },
+            { x: 315.0, y: 3.0, w: 72.0, h: 9.0, control: 7 },
+            { x: 301.0, y: 12.0, w: 90.0, h: 16.0, control: 5 },
+        ]: Rectangle {
+            x: shoulder.x * 1px * root.scale;
+            y: shoulder.y * 1px * root.scale;
+            width: shoulder.w * 1px * root.scale;
+            height: shoulder.h * 1px * root.scale;
+            border-radius: 3px;
+            background: root.held[shoulder.control] ? root.lit : transparent;
+        }
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: @image-url("../../../third_party/sc-controller/images/controller-images/sc.svg");
+        }
+
+        // Face buttons, Back, Start and Steam sit on the drawing's AREA_*
+        // rectangles; the grips, on the back, are drawn on the handles.
+        for glyph in [
+            { x: 265.5, y: 188.2, w: 26.0, h: 26.0, control: 0, image: @image-url("../../../third_party/sc-controller/images/button-images/A.svg") },
+            { x: 291.5, y: 162.0, w: 26.0, h: 26.0, control: 1, image: @image-url("../../../third_party/sc-controller/images/button-images/B.svg") },
+            { x: 239.5, y: 162.0, w: 26.0, h: 26.0, control: 2, image: @image-url("../../../third_party/sc-controller/images/button-images/X.svg") },
+            { x: 265.5, y: 136.2, w: 26.0, h: 26.0, control: 3, image: @image-url("../../../third_party/sc-controller/images/button-images/Y.svg") },
+            { x: 170.2, y: 95.3, w: 31.3, h: 18.8, control: 8, image: @image-url("../../../third_party/sc-controller/images/button-images/BACK.svg") },
+            { x: 246.3, y: 95.3, w: 31.3, h: 18.8, control: 9, image: @image-url("../../../third_party/sc-controller/images/button-images/START.svg") },
+            { x: 205.2, y: 80.3, w: 36.6, h: 36.6, control: -1, image: @image-url("../../../third_party/sc-controller/images/button-images/C.svg") },
+            { x: 35.5, y: 284.0, w: 49.0, h: 32.0, control: 14, image: @image-url("../../../third_party/sc-controller/images/button-images/LGRIP.svg") },
+            { x: 361.5, y: 284.0, w: 49.0, h: 32.0, control: 15, image: @image-url("../../../third_party/sc-controller/images/button-images/RGRIP.svg") },
+        ]: Rectangle {
+            x: glyph.x * 1px * root.scale;
+            y: glyph.y * 1px * root.scale;
+            width: glyph.w * 1px * root.scale;
+            height: glyph.h * 1px * root.scale;
+            border-radius: min(self.width, self.height) / 2;
+            background: glyph.control >= 0 && root.held[glyph.control] ? root.lit : transparent;
+            Image {
+                width: 100%;
+                height: 100%;
+                source: glyph.image;
+                image-fit: contain;
+            }
+        }
+    }
+
+    left-shoulder := DeckBindings {
+        x: 0px;
+        y: 0px;
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Left shoulder buttons");
+        exit-right: true;
+        target-x: root.at-x(98.0);
+        target-y: root.at-y(14.0);
+        rows: [ { control: 6, name: "LT" }, { control: 4, name: "LB" } ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    left-pad := DeckBindings {
+        x: 0px;
+        y: left-shoulder.y + left-shoulder.height + 6px;
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Left pad");
+        exit-right: true;
+        target-x: root.at-x(42.0);
+        target-y: root.at-y(106.0);
+        rows: [
+            { control: 12, name: "↑" }, { control: 13, name: "↓" },
+            { control: 14, name: "←" }, { control: 15, name: "→" },
+        ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    stick := DeckBindings {
+        x: 0px;
+        y: left-pad.y + left-pad.height + 6px;
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Stick");
+        exit-right: true;
+        target-x: root.at-x(135.5);
+        target-y: root.at-y(175.0);
+        rows: [
+            { control: 16, name: "↔" },
+            { control: 17, name: "↑↓" },
+            { control: 10, name: "L3" },
+        ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    left-grip := DeckBindings {
+        x: 0px;
+        y: max(stick.y + stick.height + 6px, root.at-y(300.0) - self.height / 2);
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Left grip / pad");
+        name-width: 42px;
+        exit-right: true;
+        target-x: root.at-x(35.5);
+        target-y: root.at-y(300.0);
+        rows: [ { control: 14, name: "LG / ←" } ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    right-shoulder := DeckBindings {
+        x: root.width - self.width;
+        y: 0px;
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Right shoulder buttons");
+        target-x: root.at-x(348.0);
+        target-y: root.at-y(14.0);
+        rows: [ { control: 7, name: "RT" }, { control: 5, name: "RB" } ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    right-pad := DeckBindings {
+        x: root.width - self.width;
+        y: right-shoulder.y + right-shoulder.height + 6px;
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Right pad");
+        target-x: root.at-x(406.7);
+        target-y: root.at-y(104.0);
+        rows: [
+            { control: 18, name: "↔" },
+            { control: 19, name: "↑↓" },
+            { control: 11, name: "R3" },
+        ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    face := DeckBindings {
+        x: root.width - self.width;
+        y: right-pad.y + right-pad.height + 6px;
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Buttons");
+        target-x: root.at-x(317.5);
+        target-y: root.at-y(175.0);
+        rows: [
+            { control: 3, name: "Y" }, { control: 2, name: "X" },
+            { control: 1, name: "B" }, { control: 0, name: "A" },
+        ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+
+    right-grip := DeckBindings {
+        x: root.width - self.width;
+        y: max(face.y + face.height + 6px, root.at-y(300.0) - self.height / 2);
+        width: root.side-width;
+        height: self.preferred-height;
+        title: @tr("Right grip / pad");
+        name-width: 42px;
+        target-x: root.at-x(410.5);
+        target-y: root.at-y(300.0);
+        rows: [ { control: 15, name: "RG / →" } ];
+        held: root.held;
+        editable: root.editable;
+        control-clicked(control, title) => { root.control-clicked(control, title); }
+        binding(control) => { return root.binding(control); }
+    }
+}

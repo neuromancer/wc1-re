@@ -11,8 +11,10 @@ No sc-controller code is used.
 
 The launcher's controls window embeds them: the Xbox 360-style controller
 drawing, the face, shoulder and Back/Start button glyphs, and the stick and
-D-pad direction glyphs. The positions of the face buttons and other controls
-come from the drawing's hidden `AREA_*` rectangles.
+D-pad direction glyphs. The Steam Controller mode draws the Steam Controller
+with the Steam button and grip glyphs. The positions of the face buttons and
+other controls come from each drawing's hidden `AREA_*` rectangles. Steam
+Controller is a trademark of Valve Corporation.
 
 | File | SHA-256 |
 | --- | --- |
@@ -27,6 +29,10 @@ come from the drawing's hidden `AREA_*` rectangles.
 | `images/button-images/RT.svg` | `da0d63cfbb346e28060872ef39d8d55b93d9763647a06afe642525271b0ab6fa` |
 | `images/button-images/BACK.svg` | `c6521ab0c377fff1caf4c4943fc53cb28a5fae32b257cde203bf20801681f5f4` |
 | `images/button-images/START.svg` | `0c1d9e37e19ed52e98cf112cea345306446248030af25debb7a8a08efca7f1cd` |
+| `images/controller-images/sc.svg` | `26179c70ca6b5d268e3b57e27d29466c8070f6c165a05e3342b5e5b28fad12c2` |
+| `images/button-images/C.svg` | `53b66b5807ce766cde7092f767ffcc97c09c6981119b0acd5243cdf78e048ab7` |
+| `images/button-images/LGRIP.svg` | `126c78a42bb4ef3431338fe95c957628adf011b2b406cb92f33e7b4d8bdda4e5` |
+| `images/button-images/RGRIP.svg` | `b0c8cd9124ee11e73efc96b03f8cdaea5b2e26fd6ddd41ef8b537a8568696a0d` |
 | `images/STICK.svg` | `44c936f39adde4b751fc9d092446a05fab8507cc92f302d502ba11c968de7ba8` |
 | `images/DPAD_UP.svg` | `5b9278e8eac94e12c85a433fae961a05247c6b34f1151eef845cf2ffa4ff27df` |
 | `images/DPAD_DOWN.svg` | `901e31695f60ca1193f9154d4340e461e32ba8e2b07623999d23377ed9f7ccdf` |

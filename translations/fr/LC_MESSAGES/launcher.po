@@ -1811,3 +1811,55 @@ msgstr "Branchez un joystick pour voir ses entrées, ou modifiez les affectation
 msgctxt "LauncherWindow"
 msgid "Automatic"
 msgstr "Automatique"
+
+msgctxt "LauncherWindow"
+msgid "Steam Controller"
+msgstr "Steam Controller"
+
+msgctxt "LauncherWindow"
+msgid "Stick: roll + speed · Right pad: yaw + pitch"
+msgstr "Manche : roulis + vitesse · Pavé droit : lacet + tangage"
+
+msgctxt "ControlsView"
+msgid "SWC keeps the WCAT four-axis layout in the Steam Controller mode."
+msgstr "SWC garde l’affectation WCAT à quatre axes en mode Steam Controller."
+
+msgctxt "ControlsView"
+msgid "Click a binding or press its control to change it. The grips mirror the left pad's ← and →."
+msgstr "Cliquez sur une affectation ou appuyez sur sa commande pour la changer. Les boutons arrière reprennent ← et → du pavé gauche."
+
+msgctxt "ControlsView"
+msgid "Without Steam, the game reads the controller itself; with Steam Input, assign the left grip to ← and the right grip to →. The right pad's click (R3) reaches the game only through Steam Input. In communications, ↑/↓ choose, → sends and ← closes. Y answers Yes; Back is Escape outside flight."
+msgstr "Sans Steam, le jeu lit la manette lui-même ; avec Steam Input, affectez le bouton arrière gauche à ← et le droit à →. Le clic du pavé droit (R3) n’atteint le jeu que par Steam Input. Sur l’écran des communications, ↑/↓ choisissent, → envoie et ← ferme. Y répond Oui ; Back est Échap hors du vol."
+
+msgctxt "SteamControllerView"
+msgid "Left shoulder buttons"
+msgstr "Boutons LB / LT"
+
+msgctxt "SteamControllerView"
+msgid "Left pad"
+msgstr "Pavé gauche"
+
+msgctxt "SteamControllerView"
+msgid "Stick"
+msgstr "Manche"
+
+msgctxt "SteamControllerView"
+msgid "Left grip / pad"
+msgstr "Arrière gauche / pavé"
+
+msgctxt "SteamControllerView"
+msgid "Right shoulder buttons"
+msgstr "Boutons RB / RT"
+
+msgctxt "SteamControllerView"
+msgid "Right pad"
+msgstr "Pavé droit"
+
+msgctxt "SteamControllerView"
+msgid "Buttons"
+msgstr "Boutons"
+
+msgctxt "SteamControllerView"
+msgid "Right grip / pad"
+msgstr "Arrière droit / pavé"

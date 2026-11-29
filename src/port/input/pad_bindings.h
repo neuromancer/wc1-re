@@ -6,12 +6,14 @@
 #ifndef SDL_PORT_PAD_BINDINGS_H
 #define SDL_PORT_PAD_BINDINGS_H
 
-/* Custom's input source; Automatic keeps SDL's mapped/raw device choice. */
+/* Custom's input source; Automatic keeps SDL's mapped/raw device choice.
+ * Saved by number, so a new source goes last. */
 enum SdlPadSource {
     SDL_PAD_SOURCE_AUTO,
     SDL_PAD_SOURCE_GAMEPAD,
     SDL_PAD_SOURCE_STEAM_DECK,
-    SDL_PAD_SOURCE_JOYSTICK
+    SDL_PAD_SOURCE_JOYSTICK,
+    SDL_PAD_SOURCE_STEAM_CONTROLLER
 };
 
 #define SDL_PAD_CONTROLS 68
@@ -90,6 +92,27 @@ static inline int SdlSteamDeckPaddleControl(int paddle)
     static const int controls[4] = {14, 12, 15, 13};
 
     return paddle >= 0 && paddle < 4 ? controls[paddle] : -1;
+}
+
+/* The Steam Deck's and the Steam Controller's sources share the Deck's
+ * preset. SDL reports no click of the Steam Controller's right pad, so its
+ * A also cycles the targets. */
+static inline const char *SdlPresetPadFunction(int source, int control)
+{
+    if (source == SDL_PAD_SOURCE_STEAM_CONTROLLER && control == 0)
+        return "next-target";
+    return SdlSteamDeckPadFunction(control);
+}
+
+/* The control a paddle mirrors. SDL numbers the Steam Controller's grips
+ * PADDLE1 (right) and PADDLE2 (left); they mirror D-pad right and left. */
+static inline int SdlPresetPaddleControl(int source, int paddle)
+{
+    static const int grips[2] = {15, 14};
+
+    if (source == SDL_PAD_SOURCE_STEAM_CONTROLLER)
+        return paddle >= 0 && paddle < 2 ? grips[paddle] : -1;
+    return SdlSteamDeckPaddleControl(paddle);
 }
 
 /* The Custom mode's default bindings: the WCAT four-button, four-axis

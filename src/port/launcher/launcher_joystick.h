@@ -68,7 +68,8 @@ public:
     // Each slot's device name; empty for a free slot.
     std::array<std::string, 2> names() const;
     JoystickPosition read(int slot) const;
-    PadSnapshot snapshot(int slot, bool steamDeck = false) const;
+    // source is the preset's SdlPadSource, whose paddles mirror its controls.
+    PadSnapshot snapshot(int slot, int source = SDL_PAD_SOURCE_AUTO) const;
 
 private:
     struct Device {

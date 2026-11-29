@@ -68,7 +68,9 @@ static Uint16 g_wSdlRumbleLow;
 static Uint16 g_wSdlRumbleHigh;
 static Uint32 g_dwSdlRumbleDeadline;
 static SdlJoystickMode g_eSdlJoystickMode;
-static int g_bSdlSteamDeckPreset;
+/* A preset mode's source, the Steam Deck or the Steam Controller; Automatic
+ * in the other modes. */
+static int g_nSdlPadPreset;
 static int g_nSdlJoystickSource;
 static SdlJoystickAxesMode g_eSdlJoystickAxesMode;
 static int g_nSdlJoystickDeadZone = SDL_JOYSTICK_DEAD_ZONE_ORIGINAL;
@@ -213,10 +215,31 @@ void SdlShapeJoystickDeadZone(InputDeviceSample *sample)
     sample->y = SdlShapeJoystickPosition(&axis, sample->y, g_nSdlJoystickDeadZone);
 }
 
+/* The Custom mode's source, or a preset mode's. */
+static int SdlPadSource(void)
+{
+    return g_nSdlPadPreset != SDL_PAD_SOURCE_AUTO ? g_nSdlPadPreset : g_nSdlJoystickSource;
+}
+
+/* Whether the Custom mode binds a joystick's numbered inputs. */
+static int SdlPadRawSource(void)
+{
+    return g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
+        SdlPadSource() == SDL_PAD_SOURCE_JOYSTICK;
+}
+
+/* SDL reads a Steam Controller itself only when asked, as Steam usually
+ * does; its source asks. */
+static void SdlUseSteamControllerDriver(void)
+{
+    if (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
+        SdlPadSource() == SDL_PAD_SOURCE_STEAM_CONTROLLER)
+        SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
+}
+
 int SdlSetJoystickMode(const char *name)
 {
-    int wasRaw = !g_bSdlSteamDeckPreset && g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
-        g_nSdlJoystickSource == SDL_PAD_SOURCE_JOYSTICK;
+    int wasRaw = SdlPadRawSource();
     int slot;
 
     if (strcmp(name, "original") == 0)
@@ -225,13 +248,16 @@ int SdlSetJoystickMode(const char *name)
         g_eSdlJoystickMode = SDL_PORT_JOYSTICK_FOUR_BUTTON_TWO_AXIS;
     else if (strcmp(name, "4button-4axis") == 0)
         g_eSdlJoystickMode = SDL_PORT_JOYSTICK_FOUR_BUTTON_FOUR_AXIS;
-    else if (strcmp(name, "custom") == 0 || strcmp(name, "steam-deck") == 0)
+    else if (strcmp(name, "custom") == 0 || strcmp(name, "steam-deck") == 0 ||
+             strcmp(name, "steam-controller") == 0)
         g_eSdlJoystickMode = SDL_PORT_JOYSTICK_CUSTOM;
     else
         return 0;
-    g_bSdlSteamDeckPreset = strcmp(name, "steam-deck") == 0;
-    if (wasRaw != (!g_bSdlSteamDeckPreset && g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
-                    g_nSdlJoystickSource == SDL_PAD_SOURCE_JOYSTICK)) {
+    g_nSdlPadPreset = strcmp(name, "steam-deck") == 0 ? SDL_PAD_SOURCE_STEAM_DECK
+        : strcmp(name, "steam-controller") == 0 ? SDL_PAD_SOURCE_STEAM_CONTROLLER
+        : SDL_PAD_SOURCE_AUTO;
+    SdlUseSteamControllerDriver();
+    if (wasRaw != SdlPadRawSource()) {
         for (slot = 0; slot < 2; slot++)
             SdlCloseJoystick(&g_aSdlJoystickDevices[slot]);
         if (g_bSdlJoystickInputStarted)
@@ -242,14 +268,14 @@ int SdlSetJoystickMode(const char *name)
 
 int SdlSetJoystickSource(int source)
 {
-    int wasRaw = g_nSdlJoystickSource == SDL_PAD_SOURCE_JOYSTICK;
+    int wasRaw = SdlPadRawSource();
     int slot;
 
-    if (source < SDL_PAD_SOURCE_AUTO || source > SDL_PAD_SOURCE_JOYSTICK)
+    if (source < SDL_PAD_SOURCE_AUTO || source > SDL_PAD_SOURCE_STEAM_CONTROLLER)
         return 0;
     g_nSdlJoystickSource = source;
-    if (!g_bSdlSteamDeckPreset && g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
-        wasRaw != (source == SDL_PAD_SOURCE_JOYSTICK)) {
+    SdlUseSteamControllerDriver();
+    if (wasRaw != SdlPadRawSource()) {
         for (slot = 0; slot < 2; slot++)
             SdlCloseJoystick(&g_aSdlJoystickDevices[slot]);
         if (g_bSdlJoystickInputStarted)
@@ -350,14 +376,17 @@ static int SdlParsePadFunction(int control, const char *name, size_t length,
  * layout, so the axis layout must be set first. */
 void SdlSetPadBindings(const char *text)
 {
-    const char *line = g_bSdlSteamDeckPreset ? NULL : text;
+    const char *line = g_nSdlPadPreset != SDL_PAD_SOURCE_AUTO ? NULL : text;
+    int source = SdlPadSource();
+    int presetSource = source == SDL_PAD_SOURCE_STEAM_DECK ||
+        source == SDL_PAD_SOURCE_STEAM_CONTROLLER;
     int control;
 
     for (control = 0; control < SDL_PAD_CONTROLS; control++) {
-        const char *name = (g_bSdlSteamDeckPreset ||
-            (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM && g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_DECK &&
+        const char *name = (g_nSdlPadPreset != SDL_PAD_SOURCE_AUTO ||
+            (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM && presetSource &&
              control < SDL_PAD_GAMEPAD_CONTROLS))
-            ? SdlSteamDeckPadFunction(control)
+            ? SdlPresetPadFunction(source, control)
             : SdlDefaultPadFunction(control, g_eSdlJoystickAxesMode);
 
         SdlParsePadFunction(control, name, strlen(name), &g_aSdlPadBindings[control]);
@@ -716,8 +745,7 @@ static void SdlOpenJoystick(int deviceIndex)
     controller = 0;
     joystick = 0;
     if (SDL_IsGameController(deviceIndex) &&
-        !(!g_bSdlSteamDeckPreset && g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
-          g_nSdlJoystickSource == SDL_PAD_SOURCE_JOYSTICK)) {
+        !SdlPadRawSource()) {
         controller = SDL_GameControllerOpen(deviceIndex);
         if (controller != 0)
             joystick = SDL_GameControllerGetJoystick(controller);
@@ -919,9 +947,10 @@ static int SdlReadJoystickTrigger(SdlJoystickDevice *device, int button)
  * axes. */
 static int SdlPadDeviceControl(const SdlJoystickDevice *device, int control)
 {
-    if (!g_bSdlSteamDeckPreset && device->controller == 0 &&
+    if (g_nSdlPadPreset == SDL_PAD_SOURCE_AUTO && device->controller == 0 &&
         (g_nSdlJoystickSource == SDL_PAD_SOURCE_GAMEPAD ||
-         g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_DECK))
+         g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_DECK ||
+         g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_CONTROLLER))
         return 0;
     return device->controller != 0 ? control < SDL_PAD_GAMEPAD_CONTROLS
                                     : control >= SDL_PAD_GAMEPAD_CONTROLS;
@@ -946,6 +975,7 @@ static int SdlPadControlHeld(SdlJoystickDevice *device, int control)
     };
 
     int index;
+    int source;
 
     if (device->joystick == 0 || !SdlPadControlTakesButton(control) ||
         !SdlPadDeviceControl(device, control))
@@ -953,10 +983,11 @@ static int SdlPadControlHeld(SdlJoystickDevice *device, int control)
     if (device->controller != 0) {
         if (control == SDL_PAD_LEFT_TRIGGER || control == SDL_PAD_RIGHT_TRIGGER)
             return SdlReadJoystickTrigger(device, control == SDL_PAD_RIGHT_TRIGGER ? 0 : 1);
-        if ((g_bSdlSteamDeckPreset || g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_DECK) &&
+        source = SdlPadSource();
+        if ((source == SDL_PAD_SOURCE_STEAM_DECK || source == SDL_PAD_SOURCE_STEAM_CONTROLLER) &&
             control >= SDL_PAD_DPAD_UP) {
             for (index = 0; index < 4; index++) {
-                if (SdlSteamDeckPaddleControl(index) == control &&
+                if (SdlPresetPaddleControl(source, index) == control &&
                     SDL_GameControllerGetButton(device->controller,
                         (SDL_GameControllerButton)(SDL_CONTROLLER_BUTTON_PADDLE1 + index)))
                     return 1;
@@ -1613,10 +1644,12 @@ void SdlEndJoystickSpaceflight(void)
 
 static int SdlControllerButtonIndex(int button)
 {
-    if ((g_bSdlSteamDeckPreset || (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
-         g_nSdlJoystickSource == SDL_PAD_SOURCE_STEAM_DECK)) && button >= SDL_CONTROLLER_BUTTON_PADDLE1 &&
-        button <= SDL_CONTROLLER_BUTTON_PADDLE4)
-        return SdlSteamDeckPaddleControl(button - SDL_CONTROLLER_BUTTON_PADDLE1);
+    int source = SdlPadSource();
+
+    if (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_CUSTOM &&
+        (source == SDL_PAD_SOURCE_STEAM_DECK || source == SDL_PAD_SOURCE_STEAM_CONTROLLER) &&
+        button >= SDL_CONTROLLER_BUTTON_PADDLE1 && button <= SDL_CONTROLLER_BUTTON_PADDLE4)
+        return SdlPresetPaddleControl(source, button - SDL_CONTROLLER_BUTTON_PADDLE1);
     switch ((SDL_GameControllerButton)button) {
     case SDL_CONTROLLER_BUTTON_A:
         return SDL_PORT_JOYSTICK_BUTTON_A;

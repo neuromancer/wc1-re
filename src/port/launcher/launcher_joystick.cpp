@@ -139,7 +139,7 @@ JoystickPosition JoystickReader::read(int slot) const
     return position;
 }
 
-PadSnapshot JoystickReader::snapshot(int slot, bool steamDeck) const
+PadSnapshot JoystickReader::snapshot(int slot, int source) const
 {
     static const SDL_GameControllerButton buttons[SDL_PAD_BUTTONS] = {
         SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
@@ -184,12 +184,15 @@ PadSnapshot JoystickReader::snapshot(int slot, bool steamDeck) const
         for (int axis = 0; axis < 4; ++axis)
             snapshot.held[SDL_PAD_LEFT_STICK_X + axis] =
                 std::abs(static_cast<int>(SDL_GameControllerGetAxis(device.controller, sticks[axis]))) >= 16384;
-        if (steamDeck) {
-            for (int paddle = 0; paddle < 4; ++paddle)
-                snapshot.held[SdlSteamDeckPaddleControl(paddle)] =
-                    snapshot.held[SdlSteamDeckPaddleControl(paddle)] ||
-                    SDL_GameControllerGetButton(device.controller,
-                        static_cast<SDL_GameControllerButton>(SDL_CONTROLLER_BUTTON_PADDLE1 + paddle)) != 0;
+        if (source == SDL_PAD_SOURCE_STEAM_DECK || source == SDL_PAD_SOURCE_STEAM_CONTROLLER) {
+            for (int paddle = 0; paddle < 4; ++paddle) {
+                const int control = SdlPresetPaddleControl(source, paddle);
+
+                if (control >= 0)
+                    snapshot.held[control] = snapshot.held[control] ||
+                        SDL_GameControllerGetButton(device.controller,
+                            static_cast<SDL_GameControllerButton>(SDL_CONTROLLER_BUTTON_PADDLE1 + paddle)) != 0;
+            }
         }
         return snapshot;
     }
