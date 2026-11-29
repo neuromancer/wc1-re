@@ -545,8 +545,8 @@ MODERN_DEAD_STRIP_FLAGS = $(if $(filter Darwin,$(UNAME_S)),\
 	$(MODERN_DEAD_STRIP_DARWIN),$(MODERN_DEAD_STRIP_OTHER))
 
 # The browser's port (make modern-web): WebAssembly, built with Emscripten
-# (emcc on PATH), for dosbox3d's page, which runs it. Co-op is always in it,
-# its rooms the page's (wc1-re-mp's web/). out-web/wc1re.js and .wasm.
+# (emcc on PATH), and the page that runs it, a site in out-web/site. Co-op is
+# always in it, in the rooms of dosbox3d's page (wc1-re-mp's web/).
 ifeq ($(MODERN_WEB),1)
 override MODERN_NET = 1
 MODERN_OUT_DIR = out-web
@@ -567,7 +567,8 @@ MODERN_PLATFORM_LIBS = -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576 \
 	-sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=4194304 \
 	-sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createWC1RE -sENVIRONMENT=web \
 	-sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 \
-	-sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain --profiling-funcs
+	-sMAX_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1 \
+	-sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain -lidbfs.js --profiling-funcs
 endif
 
 # The original game's units, built with SDL_PORT. globals.c defines the
@@ -850,7 +851,7 @@ modern: $(MODERN_TARGET)
 
 .PHONY: modern-web
 modern-web:
-	$(MAKE) MODERN_WEB=1 modern
+	$(MAKE) MODERN_WEB=1 modern-web-site
 
 ifeq ($(MODERN_WEB),1)
 modern-check-deps: modern-check-web
@@ -880,6 +881,22 @@ $(MODERN_LZO_LIBS): | modern-check-web
 	cp -R $(MODERN_WEB_LZO)-build/lzo-$(MODERN_WEB_LZO_VERSION)/include/lzo $(MODERN_WEB_LZO)/include/
 	cp $(MODERN_WEB_LZO)-build/build/liblzo2.a $@
 modern-check-deps: $(MODERN_LZO_LIBS)
+
+# The site: wc1-re-mp's page (dosbox3d's, cut to this port), the port, its
+# translations and voices, lobbylink's browser client, and innoextract for
+# GOG's installers.
+MODERN_WEB_SITE = $(MODERN_OUT_DIR)/site
+MODERN_WEB_INNO = $(MODERN_OUT_DIR)/deps/inno-build/innoextract.js
+.PHONY: modern-web-site
+modern-web-site: $(MODERN_TARGET) $(MODERN_WEB_INNO) $(MODERN_TRANSLATIONS) $(MODERN_VOICES)
+	@mkdir -p $(MODERN_WEB_SITE)/translations $(MODERN_WEB_SITE)/voices
+	cp $(WC1_MP)/web/page/* $(MODERN_TARGET) $(MODERN_TARGET:.js=.wasm) \
+		$(WC1_MP)/third_party/lobbylink/web/p2p-client.js \
+		$(MODERN_WEB_INNO) $(MODERN_WEB_INNO:.js=.wasm) $(MODERN_WEB_SITE)/
+	cp $(MODERN_TRANSLATIONS) $(MODERN_WEB_SITE)/translations/
+	cp $(MODERN_VOICES) $(MODERN_WEB_SITE)/voices/
+$(MODERN_WEB_INNO): | modern-check-web
+	$(WC1_MP)/web/build-innoextract.sh $(MODERN_OUT_DIR)/deps
 endif
 
 modern-swc: $(SWC_TARGET)
