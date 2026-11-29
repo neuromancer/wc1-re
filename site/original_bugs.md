@@ -355,6 +355,22 @@ ends; no effect in play is known.
 
 **Origin:** [wc1-re](https://github.com/neuromancer/wc1-re)
 
+## Long missions check objectives before their table {#bug_objective_frame_wrap}
+
+update_cockpit() checks one objective each frame, picked by the frame count
+modulo the number of objectives. The frame count is a short, so once a mission
+passes 32767 frames it turns negative, and so does the pick:
+update_objective_location() then reads, and may flag, entries before the
+objective table.
+
+**How to reproduce:** it needs a mission that lasts past 32767 frames; no effect
+in play is known.
+
+**How it was fixed:** by taking the frame count as unsigned, so the checks keep
+cycling through the objectives.
+
+**Origin:** [wc1-re](https://github.com/neuromancer/wc1-re)
+
 ## Reads and writes just outside their tables {#bug_harmless_overreads}
 
 Several routines reach just outside their tables: target_locking() reads the

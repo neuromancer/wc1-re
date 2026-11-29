@@ -1342,7 +1342,8 @@ unsigned int IsVectorWithinRange(FixedVector *vector, short range)
 {
     int magnitude = Vector_magnitude(vector);
 
-    if (abs(range << 8) >= magnitude)
+    /* range can be negative, which C will not shift: multiply instead. */
+    if (abs(range * 0x100) >= magnitude)
         return 1;
     return 0;
 }
