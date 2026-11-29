@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wc1-re\n"
 "POT-Creation-Date: 2026-11-08 19:56+0000\n"
-"PO-Revision-Date: 2026-11-08 00:00+0000\n"
+"PO-Revision-Date: 2026-11-29 00:00+0000\n"
 "Last-Translator: wc1-re contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -1932,3 +1932,217 @@ msgstr "Botones"
 msgctxt "SteamControllerView"
 msgid "Right grip / pad"
 msgstr "Trasero derecho / panel"
+
+msgctxt "LauncherWindow"
+msgid "Multiplayer"
+msgstr "Multijugador"
+
+msgctxt "LauncherWindow"
+msgid "Play alone"
+msgstr "Jugar solo"
+
+msgctxt "LauncherWindow"
+msgid "Meet in a room"
+msgstr "Reunirse en una sala"
+
+msgctxt "LauncherWindow"
+msgid "Host over the network"
+msgstr "Alojar en red"
+
+msgctxt "LauncherWindow"
+msgid "Join a host"
+msgstr "Unirse a un anfitrión"
+
+msgctxt "LauncherWindow"
+msgid "Address"
+msgstr "Dirección"
+
+msgctxt "LauncherWindow"
+msgid "Room code"
+msgstr "Código de sala"
+
+msgctxt "LauncherWindow"
+msgid "host or host:port"
+msgstr "dirección o dirección:puerto"
+
+msgctxt "LauncherWindow"
+msgid "4 to 64 letters, digits, - or _"
+msgstr "De 4 a 64 letras, cifras, - o _"
+
+msgctxt "LauncherWindow"
+msgid "New code"
+msgstr "Código nuevo"
+
+msgctxt "LauncherWindow"
+msgid "Leave room"
+msgstr "Salir de la sala"
+
+msgctxt "LauncherWindow"
+msgid "Joining…"
+msgstr "Uniéndose…"
+
+msgctxt "LauncherWindow"
+msgid "Join room"
+msgstr "Unirse a la sala"
+
+msgctxt "LauncherWindow"
+msgid "Callsign"
+msgstr "Indicativo"
+
+msgctxt "LauncherWindow"
+msgid "The pilot's own"
+msgstr "El del piloto"
+
+msgctxt "LauncherWindow"
+msgid "Leave the public lobby"
+msgstr "Salir del lobby público"
+
+msgctxt "LauncherWindow"
+msgid "Entering…"
+msgstr "Entrando…"
+
+msgctxt "LauncherWindow"
+msgid "Enter the public lobby"
+msgstr "Entrar en el lobby público"
+
+msgctxt "LauncherWindow"
+msgid "Wait a few seconds"
+msgstr "Espera unos segundos"
+
+msgctxt "LauncherWindow"
+msgid "Lines are at most 60 characters, without links"
+msgstr "Como máximo 60 caracteres por línea, sin enlaces"
+
+msgctxt "LauncherWindow"
+msgid "Your room has no free seat"
+msgstr "Tu sala no tiene plazas libres"
+
+msgctxt "LauncherWindow"
+msgid "Looking for an open game…"
+msgstr "Buscando una partida abierta…"
+
+msgctxt "LauncherWindow"
+msgid "No open game found"
+msgstr "No se encontró ninguna partida abierta"
+
+msgctxt "LauncherWindow"
+msgid "{n} pilot in the lobby"
+msgid_plural "{n} pilots in the lobby"
+msgstr[0] "{n} piloto en el lobby"
+msgstr[1] "{n} pilotos en el lobby"
+
+msgctxt "LauncherWindow"
+msgid "Where the browser pages' pilots meet"
+msgstr "Donde se reúnen los pilotos de las páginas web"
+
+msgctxt "LauncherWindow"
+msgid "Advertise my room"
+msgstr "Anunciar mi sala"
+
+msgctxt "LauncherWindow"
+msgid "Join open game"
+msgstr "Unirse a una partida abierta"
+
+msgctxt "LauncherWindow"
+msgid "Cannot enter the public lobby: {}"
+msgstr "No se puede entrar en el lobby público: {}"
+
+msgctxt "LauncherWindow"
+msgid "This build has no multiplayer rooms."
+msgstr "Esta versión no tiene salas multijugador."
+
+msgctxt "LauncherWindow"
+msgid "Cannot join the room: {}"
+msgstr "No se puede entrar en la sala: {}"
+
+msgctxt "LauncherWindow"
+msgid "The first player in the room hosts; the others fly as wingmen. Join the room to meet them before you fly."
+msgstr "El primer jugador de la sala es el anfitrión; los demás vuelan como escoltas. Únete a la sala para reunirte con ellos antes de despegar."
+
+msgctxt "LauncherWindow"
+msgid "Wingmen join this computer's address, on TCP port 13255."
+msgstr "Los escoltas se conectan a la dirección de este ordenador, en el puerto TCP 13255."
+
+msgctxt "LauncherWindow"
+msgid "The host's name or IP address, with :port when it is not 13255."
+msgstr "El nombre o la dirección IP del anfitrión, con :puerto si no es el 13255."
+
+msgctxt "LauncherWindow"
+msgid "Fly co-op with dosbox3d's Wing Commander multiplayer: the host runs the mission, each wingman flies their own ship."
+msgstr "Vuela en cooperativo con el multijugador de Wing Commander de dosbox3d: el anfitrión dirige la misión y cada escolta pilota su propia nave."
+
+msgctxt "LauncherWindow"
+msgid "Public lobby"
+msgstr "Lobby público"
+
+msgctxt "LauncherWindow"
+msgid "Say something to the lobby"
+msgstr "Di algo al lobby"
+
+msgctxt "LauncherWindow"
+msgid "Room {}"
+msgstr "Sala {}"
+
+msgctxt "LauncherWindow"
+msgid "Free seat"
+msgstr "Plaza libre"
+
+msgctxt "LauncherWindow"
+msgid "host"
+msgstr "anfitrión"
+
+msgctxt "LauncherWindow"
+msgid "you"
+msgstr "tú"
+
+msgctxt "LauncherWindow"
+msgid "flying"
+msgstr "en vuelo"
+
+msgctxt "LauncherWindow"
+msgid "Room"
+msgstr "Sala"
+
+msgctxt "LauncherWindow"
+msgid "Lobby"
+msgstr "Lobby"
+
+msgctxt "LauncherWindow"
+msgid "Say something to the room"
+msgstr "Di algo a la sala"
+
+msgctxt "LauncherWindow"
+msgid "Start"
+msgstr "Inicio"
+
+msgctxt "LauncherWindow"
+msgid "From the barracks"
+msgstr "Desde los barracones"
+
+msgctxt "LauncherWindow"
+msgid "On a mission"
+msgstr "En una misión"
+
+msgctxt "LauncherWindow"
+msgid "Series"
+msgstr "Serie"
+
+msgctxt "LauncherWindow"
+msgid "Mission"
+msgstr "Misión"
+
+msgctxt "LauncherWindow"
+msgid "The host chooses where the game starts."
+msgstr "El anfitrión elige dónde empieza la partida."
+
+msgctxt "LauncherWindow"
+msgid "Starting the game here starts it for everyone in the room."
+msgstr "Iniciar la partida aquí la inicia para todos en la sala."
+
+msgctxt "LauncherWindow"
+msgid "Your game starts when the host starts theirs."
+msgstr "Tu partida empieza cuando el anfitrión inicia la suya."
+
+msgctxt "ChatInput"
+msgid "Send"
+msgstr "Enviar"

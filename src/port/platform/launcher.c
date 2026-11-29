@@ -2,6 +2,7 @@
 
 #include "graphics/video_internal.h"
 #include "launcher/launcher_api.h"
+#include "net/launch.h"
 #include "platform/options.h"
 #include "swc/swc.h"
 
@@ -56,6 +57,9 @@ static int SdlParsePortArguments(int *argumentCount, char **arguments,
         } else if (strcmp(argument, "--check") == 0) {
             fprintf(stderr, "The --check runtime mode has been removed.\n");
             return 0;
+        } else if ((parsed = SdlNetLauncherArgument(argument, options)) != 0) {
+            if (parsed < 0)
+                return 0;
         } else if (strcmp(argument, "--joystick-debug") == 0) {
             SdlEnableJoystickDebug();
         } else if (strcmp(argument, "--mt32-check") == 0) {
@@ -233,7 +237,7 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
         bPlayerVulnerable = 0;
         bPlayerCollisionResponse = 0;
     }
-    return 1;
+    return SdlNetApplyLauncherOptions(options);
 }
 
 /* SdlCalculateOutputViewport presents a 4:3 picture, so the window opens at

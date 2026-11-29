@@ -15,7 +15,8 @@ typedef enum SdlOptionKind {
     SDL_OPTION_NUMBER,     /* 0 to maximum: a switch, a choice or a number */
     SDL_OPTION_FRAME_RATE, /* half frames a second, written "20" or "18.5" */
     SDL_OPTION_PATH,       /* a folder, absolute in the settings */
-    SDL_OPTION_NAME        /* a libmt32emu machine id */
+    SDL_OPTION_NAME,       /* a libmt32emu machine id */
+    SDL_OPTION_TEXT        /* a line typed: a room code, an address, a callsign */
 } SdlOptionKind;
 
 typedef struct SdlOption {

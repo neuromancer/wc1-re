@@ -74,6 +74,11 @@ const SdlOption g_aSdlOptions[] = {
     {.key = "flight_fps", .kind = SDL_OPTION_FRAME_RATE, SDL_OPTION_AT(flightFpsHalves),
      .defaultValue = SDL_LAUNCHER_FLIGHT_FPS_NORMAL, .flag = "--flight-fps=",
      .title = "spaceflight frame rate"},
+    /* Co-op (net/launch.h): --room=, --join=, --host-game and --callsign=
+       set these (SdlNetLauncherArgument), two at once for a room or a host. */
+    {.key = "net_mode", SDL_OPTION_AT(netMode), .maximum = SDL_LAUNCHER_NET_JOIN},
+    {.key = "net_where", .kind = SDL_OPTION_TEXT, SDL_OPTION_AT(netWhere)},
+    {.key = "net_callsign", .kind = SDL_OPTION_TEXT, SDL_OPTION_AT(netCallsign)},
 };
 
 const size_t g_nSdlOptionCount = SDL_arraysize(g_aSdlOptions);
@@ -196,6 +201,7 @@ static int SdlSetOptionArgument(SdlLauncherOptions *options, const SdlOption *op
     case SDL_OPTION_PATH:
         return SdlSetPathArgument(SdlOptionText(options, option), option->size, value);
     case SDL_OPTION_NAME:
+    case SDL_OPTION_TEXT:
         return SDL_strlcpy(SdlOptionText(options, option), value, option->size) < option->size;
     }
     return 0;

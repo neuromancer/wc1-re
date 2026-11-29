@@ -92,6 +92,7 @@ structure. Port files may be split, merged and moved freely.
 | `game/` | What the port adds to WC1's data and behaviour: packet loading, data patches, campaigns and SM1.5, autosave, translations, the DOS intro, FM Towns data |
 | `swc/` | The Super Wing Commander engine, for the Mac demo and the full game |
 | `launcher/` | The Slint launcher (C++) |
+| `net/` | What the original files call for co-op (`net.h`, `launch.h`): wc1-re-mp defines it with `MODERN_NET=1`, `none.c` without |
 
 - Original files reach the host only through port functions; SDL calls stay in
   `src/port/`.
