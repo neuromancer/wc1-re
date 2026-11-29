@@ -55,7 +55,8 @@ enum SdlLauncherExplicitOption {
     SDL_LAUNCHER_EXPLICIT_INTERPOLATION = 1 << 16,
     SDL_LAUNCHER_EXPLICIT_SOUND = 1 << 17,
     SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS = 1 << 18,
-    SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING = 1 << 19
+    SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING = 1 << 19,
+    SDL_LAUNCHER_EXPLICIT_GYRO_AIMING = 1 << 20
 };
 
 /* Spaceflight's frame rate, which the game's speed follows, in half frames a
@@ -121,6 +122,8 @@ typedef struct SdlLauncherOptions {
     int joystickDeadZone;
     /* A stick turns at the mouse's usual top speed, not 9/8 of the ship's. */
     int joystickMouseTurning;
+    /* A game controller's gyroscope turns the ship as far as it turns. */
+    int gyroAiming;
     int musicDevice;
     int soundDevice;
     int flightFpsHalves; /* SdlLauncherFlightFps */

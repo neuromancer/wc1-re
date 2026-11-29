@@ -90,8 +90,8 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
 - A resizable window, fullscreen, aspect-correct 4:3 presentation, and
   screenshots.
 - Gamepads, flight sticks, the Steam Deck and the Steam Controller, with
-  rumble and WCAT-style four-button controls; the launcher shows every
-  binding, changes them, and calibrates the joystick.
+  rumble, gyro aiming and WCAT-style four-button controls; the launcher shows
+  every binding, changes them, and calibrates the joystick.
 - Fixes to the 1996 release, such as correctly scaled planets, static on
   knocked-out cockpit displays and landing on the *Tiger's Claw* from any
   direction; see the
@@ -128,7 +128,10 @@ right pad for yaw and pitch, A for the next target, and the grips mirroring the
 left pad's ← and →; without Steam, the game reads the controller itself.
 **Mouse turning speed** makes a stick turn no
 faster than the mouse usually does, instead of a little above the ship's
-rated speed at full push.
+rated speed at full push. **Gyro aiming** turns the ship as far as the
+controller turns, on top of the sticks, when the game reads a controller with a
+gyroscope itself: the Steam Deck, the Steam Controller, or a PlayStation or
+Switch controller.
 
 As in the original, a mission ends only by landing on the *Tiger's Claw*,
 ejecting, or dying; quit from the barracks menu.
@@ -147,6 +150,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, double-resolution HUD text, Smooth spaceflight |
 | `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck`, `steam-controller` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
+| `--gyro-aiming` | A controller's gyroscope turns the ship |
 
 ## Build from source
 

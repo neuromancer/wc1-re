@@ -302,7 +302,11 @@ msgstr "Vibración"
 
 msgctxt "LauncherWindow"
 msgid "Mouse turning speed"
-msgstr "Velocidad de giro del ratón"
+msgstr "Velocidad del ratón"
+
+msgctxt "LauncherWindow"
+msgid "Gyro aiming"
+msgstr "Giroscopio"
 
 #: src/port/launcher/launcher.slint:321
 msgctxt "LauncherWindow"

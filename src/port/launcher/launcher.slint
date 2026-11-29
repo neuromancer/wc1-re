@@ -90,6 +90,7 @@ export component LauncherWindow inherits Window {
         : [@tr("Normal (20 FPS)"), @tr("Slow (16 FPS)")];
     in-out property <bool> joystick-rumble;
     in-out property <bool> joystick-mouse-turning;
+    in-out property <bool> gyro-aiming;
     in-out property <int> joystick-mode-index;
     in-out property <int> joystick-source-index;
     in-out property <int> joystick-axes-index;
@@ -658,6 +659,13 @@ export component LauncherWindow inherits Window {
                             CheckBox {
                                 text: @tr("Mouse turning speed");
                                 checked <=> root.joystick-mouse-turning;
+                            }
+
+                            // A game controller's gyroscope turns the ship as
+                            // far as the controller turns.
+                            CheckBox {
+                                text: @tr("Gyro aiming");
+                                checked <=> root.gyro-aiming;
                             }
 
                             Button {

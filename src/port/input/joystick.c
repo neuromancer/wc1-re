@@ -60,6 +60,8 @@ static int g_bSdlJoystickDebug;
 static int g_bSdlJoystickInputStarted;
 static int g_bSdlJoystickRumbleEnabled;
 static int g_bSdlJoystickSpaceflightActive;
+/* Gyro aiming's sensors stream only in flight. */
+static int g_bSdlJoystickGyros;
 static int joystickRetryMode;
 static int g_bSdlTwoAxisModifierActive;
 static int g_nSdlCommunicationMenuSelection;
@@ -700,6 +702,35 @@ static void SdlCloseJoystick(SdlJoystickDevice *device)
     device->rumbleSupport = 0;
 }
 
+static void SdlEnableJoystickGyro(SdlJoystickDevice *device, int enabled)
+{
+    int found;
+
+    if (device->controller == 0)
+        return;
+    found = SDL_GameControllerHasSensor(device->controller, SDL_SENSOR_GYRO);
+    if (found)
+        SDL_GameControllerSetSensorEnabled(device->controller, SDL_SENSOR_GYRO,
+                                           enabled ? SDL_TRUE : SDL_FALSE);
+    if (g_bSdlJoystickDebug) {
+        printf("SDL joystick instance %d gyroscope %s\n", device->instanceId,
+               !found ? "missing" : enabled ? "on" : "off");
+        fflush(stdout);
+    }
+}
+
+void SdlEnableJoystickGyros(int enabled)
+{
+    int slot;
+
+    enabled = enabled != 0;
+    if (g_bSdlJoystickGyros == enabled)
+        return;
+    g_bSdlJoystickGyros = enabled;
+    for (slot = 0; slot < 2; slot++)
+        SdlEnableJoystickGyro(&g_aSdlJoystickDevices[slot], enabled);
+}
+
 static int SdlFindJoystick(SDL_JoystickID instanceId)
 {
     int slot;
@@ -768,6 +799,8 @@ static void SdlOpenJoystick(int deviceIndex)
     device->triggersHeld = 0;
     device->triggersPressed = 0;
     device->rumbleSupport = 0;
+    if (g_bSdlJoystickGyros)
+        SdlEnableJoystickGyro(device, 1);
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (g_bSdlJoystickRumbleEnabled) {
         if (SDL_JoystickHasRumble(joystick) == SDL_FALSE)
@@ -1640,6 +1673,7 @@ void SdlEndJoystickSpaceflight(void)
     g_wSdlRumbleHigh = 0;
     g_dwSdlRumbleDeadline = 0;
     SdlStopJoystickRumble();
+    SdlEnableJoystickGyros(0);
 }
 
 static int SdlControllerButtonIndex(int button)

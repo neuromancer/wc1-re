@@ -138,6 +138,9 @@ static int SdlParsePortArguments(int *argumentCount, char **arguments,
         } else if (strcmp(argument, "--joystick-mouse-turning") == 0) {
             options->joystickMouseTurning = 1;
             options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING;
+        } else if (strcmp(argument, "--gyro-aiming") == 0) {
+            options->gyroAiming = 1;
+            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_GYRO_AIMING;
         } else if (strncmp(argument, "--joystick-mode=", 16) == 0) {
             options->joystickMode = SdlFindLauncherChoice(
                 argument + 16, g_apszSdlLauncherJoystickModes,
@@ -376,6 +379,7 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
     if (options->joystickRumble)
         SdlEnableJoystickRumble();
     SdlSetJoystickMouseTurning(options->joystickMouseTurning);
+    SdlSetGyroAiming(options->gyroAiming);
     if (options->egaDither && !options->swcDemo)
         SdlEnableEgaDither();
     SdlSetHiResHudFonts(options->hiResHudFonts && !options->swcDemo);

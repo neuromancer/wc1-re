@@ -253,7 +253,11 @@ msgstr "Vibrations"
 
 msgctxt "LauncherWindow"
 msgid "Mouse turning speed"
-msgstr "Vitesse de virage de la souris"
+msgstr "Vitesse souris"
+
+msgctxt "LauncherWindow"
+msgid "Gyro aiming"
+msgstr "Gyroscope"
 
 msgctxt "LauncherWindow"
 msgid "Mouse/arrows: steer · Right-drag: roll/throttle"

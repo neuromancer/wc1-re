@@ -445,6 +445,10 @@ int SdlHandleSwcEvent(SDL_Window *window, SDL_Event *event, int flight)
         SdlTranslateSwcJoystickEvent(event, flight &&
             (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0);
         return event->type == 0;
+    case SDL_CONTROLLERSENSORUPDATE:
+        /* The caller ignores it: a gyroscope reading redraws nothing. */
+        SdlHandleGyroEvent(&event->csensor);
+        return 0;
     case SDL_KEYDOWN:
     case SDL_KEYUP:
         if (SdlIsFullscreenShortcut(&event->key)) {
@@ -816,6 +820,9 @@ void SdlPumpEvents(void)
             SdlHandleJoystickTriggerEvent(event.caxis.which,
                                           event.caxis.axis,
                                           event.caxis.value);
+            break;
+        case SDL_CONTROLLERSENSORUPDATE:
+            SdlHandleGyroEvent(&event.csensor);
             break;
         default:
             break;

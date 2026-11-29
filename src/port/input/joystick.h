@@ -52,6 +52,9 @@ void SdlQueueJoystickWeaponRumble(int weaponType);
 void SdlQueueJoystickDamageRumble(int damage);
 void SdlQueueJoystickCollisionRumble(int collisionSpeed);
 void SdlApplyJoystickFlightControls(void);
+/* The controllers' gyroscopes, for gyro aiming in flight; spaceflight's end
+   turns them off. */
+void SdlEnableJoystickGyros(int enabled);
 void SdlEndJoystickSpaceflight(void);
 /* WC1 is flying and reading its flight controls (not a menu or the map). */
 int SdlSpaceflightInputActive(void);

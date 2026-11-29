@@ -968,6 +968,9 @@ unsigned int players_flight_dynamics(void)
         -((aObjectTypeData[type].pitchRate * stRotationInput.y) / 8);
     anObjectRollRotationList[0] =
         -((aObjectTypeData[type].rollRate * stRotationInput.z) / 8);
+#ifdef SDL_PORT
+    SdlApplyGyroAiming();
+#endif
     return 0;
 }
 
