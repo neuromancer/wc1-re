@@ -54,7 +54,10 @@ enum SdlLauncherExplicitOption {
     SDL_LAUNCHER_EXPLICIT_INTERPOLATION = 1 << 16,
     SDL_LAUNCHER_EXPLICIT_SOUND = 1 << 17,
     SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS = 1 << 18,
-    SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING = 1 << 19
+    SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING = 1 << 19,
+    SDL_LAUNCHER_EXPLICIT_NET_MODE = 1 << 20,
+    SDL_LAUNCHER_EXPLICIT_NET_WHERE = 1 << 21,
+    SDL_LAUNCHER_EXPLICIT_NET_CALLSIGN = 1 << 22
 };
 
 /* Spaceflight's frame rate, which the game's speed follows, in half frames a
@@ -95,6 +98,19 @@ enum SdlLauncherSound {
 
 #define SDL_LAUNCHER_MT32_MODEL_CAPACITY 32
 
+/* How a launch plays: alone, or co-op with dosbox3d's multiplayer
+ * (src/port/net/). */
+enum SdlLauncherNetMode {
+    SDL_LAUNCHER_NET_ALONE = 0,
+    SDL_LAUNCHER_NET_ROOM = 1, /* Meet in a lobbylink room. */
+    SDL_LAUNCHER_NET_HOST = 2, /* Host over TCP. */
+    SDL_LAUNCHER_NET_JOIN = 3  /* Join a TCP host. */
+};
+
+#define SDL_LAUNCHER_NET_WHERE_CAPACITY 256
+/* 13 characters, as a pilot's callsign. */
+#define SDL_LAUNCHER_NET_CALLSIGN_CAPACITY 14
+
 typedef struct SdlLauncherOptions {
     char gameDirectory[SDL_LAUNCHER_DIRECTORY_CAPACITY];
     char voiceCatalog[SDL_LAUNCHER_DIRECTORY_CAPACITY];
@@ -127,6 +143,15 @@ typedef struct SdlLauncherOptions {
      * machine to use (empty: the best one the folder has). */
     char mt32Roms[SDL_LAUNCHER_DIRECTORY_CAPACITY];
     char mt32Model[SDL_LAUNCHER_MT32_MODEL_CAPACITY];
+    int netMode; /* SdlLauncherNetMode */
+    /* The room code, or the host's address with an optional ":port". */
+    char netWhere[SDL_LAUNCHER_NET_WHERE_CAPACITY];
+    /* The callsign flown under in co-op; empty for the pilot's own. */
+    char netCallsign[SDL_LAUNCHER_NET_CALLSIGN_CAPACITY];
+    /* The mission a room's host started from the launcher, for this launch
+     * only: series from 1 and mission from 0; series 0 for the barracks. */
+    int netSeries;
+    int netMission;
     int swcDemo;
     int campaign; /* This launch's SdlLauncherCampaign. Not a saved preference. */
     int transferPilot; /* Open the transfer barracks for this launch only. */

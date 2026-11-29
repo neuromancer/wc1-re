@@ -1,0 +1,49 @@
+# Messages in protobuf text format, one after each `## name [foreign]` line.
+# bin/sync-wcnet.py encodes them with protoc against dosbox3d's full
+# wc.proto into wc1_vectors.h. A foreign message carries fields the
+# port does not keep: it must decode, and need not encode the same.
+
+## connect
+connect { callsign: "Maniac" protocol: 2 }
+
+## connect_old
+connect { callsign: "Spirit" }
+
+## briefing_request
+start_briefing_req { }
+
+## briefing_start
+epoch: 3 frame_number: 41 briefing_start { mission_id: 1 mission_tree_progress: "\013\060\125\172\237\304\351\016\063\130\175\242\307\354\021\066\133\200\245\312\357\024\071\136\203\250\315\362\027\074\141\206\253\320\365\032\077\144\211\256\323\370\035\102\147\214\261\326\373\040\105\152\217\264\331\376\043\110\155\222\267\334\001\046\113\160\225\272\337\004\051\116\163\230\275\342\007\054\121\166\233\300\345\012\057\124\171\236\303\350\015\062\127\174\241\306\353\020\065\132\177\244\311\356\023\070\135\202\247\314\361\026\073\140\205\252\317\364\031\076\143\210\255\322\367\034\101\146\213\260\325\372\037\104\151\216\263\330\375\042\107\154\221\266\333\000\045\112\157\224\271\336" series_id: 2 rocks: 2 wing_bumps: 1 }
+
+## start_state
+epoch: 1 frame_number: 7 game { assigned_player_id: 1 seat: 0 fps: 30 protocol: 2 starting_state { update { ship_id: 0 loc { pos { x: -1000000 y: 5 z: 2147483647 } vel { x: -3 y: 0 z: 12 } right { x: 256 y: 0 z: 0 } up { x: 0 y: -181 z: 181 } fore { x: 0 y: 181 z: 181 } set_speed: 4294967196 } } update { ship_id: 4 loc { pos { x: -1000000 y: 5 z: 2147483647 } vel { x: -3 y: 0 z: 12 } right { x: 256 y: 0 z: 0 } up { x: 0 y: -181 z: 181 } fore { x: 0 y: 181 z: 181 } set_speed: 4294967196 } health { shield: 100 shield: 80 shield_max: 100 shield_max: 100 armor: 50 armor: 50 armor: 40 armor: 0 damage_points: -3 core_hp: 4 hull_counter: 2 state_byte: 8 gun_damage: 1 engine_flag: 255 gun_energy: -7 } } event { spawn { mission_ship_id: 3 situation_id: 0 ship_id: 4 seed: 3735928559 pilot: 9 } } event { spawn { mission_ship_id: 1 situation_id: 0 ship_id: 1 pilot: 2 again: true } } rocks: 1 mode: 1 wing_bumps: 1 humans: 0 humans: 1 } }
+
+## client_frame
+epoch: 1 frame_number: 8 frame { update { ship_id: 1 loc { pos { x: -1000000 y: 5 z: 2147483647 } vel { x: -3 y: 0 z: 12 } right { x: 256 y: 0 z: 0 } up { x: 0 y: -181 z: 181 } fore { x: 0 y: 181 z: 181 } set_speed: 4294967196 } health { shield: 100 shield: 80 shield_max: 100 shield_max: 100 armor: 50 armor: 50 armor: 40 armor: 0 damage_points: -3 core_hp: 4 hull_counter: 2 state_byte: 8 gun_damage: 1 engine_flag: 255 gun_energy: -7 } } event { fire { gun_id: 2 shooter: 1 client_seq: 5 target: 4 gun: "\002\000\001\000\000" guns: 4 } } event { damage { pos { x: 0 y: 0 z: 256 } shooter: 1 quantity: 30 ship_id: 4 } } ack: 7 ack_delay: 12 fps: 29 }
+
+## server_frame
+epoch: 1 frame_number: 9 frame { update { ship_id: 4 loc { pos { x: -1000000 y: 5 z: 2147483647 } vel { x: -3 y: 0 z: 12 } right { x: 256 y: 0 z: 0 } up { x: 0 y: -181 z: 181 } fore { x: 0 y: 181 z: 181 } set_speed: 4294967196 } } event { damage { pos { x: -12 y: 3 z: 200 } shooter: 1 quantity: 30 ship_id: 4 seed: 1234 result { shield: 100 shield: 80 shield_max: 100 shield_max: 100 armor: 50 armor: 50 armor: 40 armor: 0 damage_points: -3 core_hp: 4 hull_counter: 2 state_byte: 8 gun_damage: 1 engine_flag: 255 gun_energy: -7 } } } event { despawn { ship_id: 4 shooter: 1 explode: 1 destroyed: true } } event { despawn { ship_id: 5 } } event { fire { gun_id: 0 shooter: 3 ship_id: 6 target: 0 } } event { autopiloting { cam_ship_type: 1 cam_mode: 2 duration: 3 } } event { autopiloting { finish_camera: true } } ack: 8 ack_delay: 0 mode: 2 humans: 0 humans: 1 humans: 3 }
+
+## mission_end
+epoch: 1 frame_number: 10 frame { mission_end { game_update: EndLand mission_tree_progress: "\013\060\125\172\237\304\351\016\063\130\175\242\307\354\021\066\133\200\245\312\357\024\071\136\203\250\315\362\027\074\141\206\253\320\365\032\077\144\211\256\323\370\035\102\147\214\261\326\373\040\105\152\217\264\331\376\043\110\155\222\267\334\001\046\113\160\225\272\337\004\051\116\163\230\275\342\007\054\121\166\233\300\345\012\057\124\171\236\303\350\015\062\127\174\241\306\353\020\065\132\177\244\311\356\023\070\135\202\247\314\361\026\073\140\205\252\317\364\031\076\143\210\255\322\367\034\101\146\213\260\325\372\037\104\151\216\263\330\375\042\107\154\221\266\333\000\045\112\157\224\271\336" landed_on_plus_one: 3 objective_flags: "\002\006\026" } humans: 0 }
+
+## score
+epoch: 2 frame_number: 0 frame { mission_end { victory_points_plus_one: 101 } }
+
+## player_end
+epoch: 1 frame_number: 11 frame { player_end { state: EndDeath objective_flags: "\002" } }
+
+## not_flying
+epoch: 1 frame_number: 12 frame { flying: false }
+
+## chat
+chat { message: "Form on my wing" ship_id: 1 callsign: "Maniac" }
+
+## foreign_frame foreign
+epoch: 1 frame_number: 13 frame { update { ship_id: 1 cloak: 1 } manned_turret: 2 event { cloak { ship_id: 2 on: true } } event { taunt { ship_id: 3 } } }
+
+## foreign_briefing foreign
+epoch: 1 briefing_start { mission_id: 0 campaign_state: "" mission_ship_table: "abc" player_mission_ship: 2 }
+
+## foreign_presence foreign
+presence { player: 1 place: 3 briefed: true }

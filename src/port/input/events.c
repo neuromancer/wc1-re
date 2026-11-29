@@ -753,6 +753,7 @@ void SdlPumpEvents(void)
         return;
 
     SdlServiceOriginFxMusic();
+    SdlNetTick();
     SdlRepeatMouseKeys();
     /* The screenshot message goes on time where the game shows no new
        frame. */
@@ -760,6 +761,8 @@ void SdlPumpEvents(void)
         SdlWaitForVerticalBlank();
     while (SDL_PollEvent(&event)) {
         if (SdlHandleTownsTextInputEvent(&event))
+            continue;
+        if (SdlNetChatEvent(&event))
             continue;
         SdlLogJoystickEvent(&event);
         switch (event.type) {

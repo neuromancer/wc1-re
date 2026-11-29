@@ -55,7 +55,9 @@ constexpr IntegerSetting integerSettings[] = {
     {"music_device", &SdlLauncherOptions::musicDevice,
      SDL_LAUNCHER_EXPLICIT_MUSIC, SDL_LAUNCHER_MUSIC_MT32},
     {"sound_device", &SdlLauncherOptions::soundDevice,
-     SDL_LAUNCHER_EXPLICIT_SOUND, SDL_LAUNCHER_SOUND_MT32}
+     SDL_LAUNCHER_EXPLICIT_SOUND, SDL_LAUNCHER_SOUND_MT32},
+    {"net_mode", &SdlLauncherOptions::netMode,
+     SDL_LAUNCHER_EXPLICIT_NET_MODE, SDL_LAUNCHER_NET_JOIN}
 };
 
 std::string_view trim_setting(std::string_view text)
@@ -120,6 +122,25 @@ bool read_path_setting(std::string_view value, char *target, size_t capacity)
     if (value.empty() || value.size() >= capacity ||
         value.find_first_of("\r\n") != std::string_view::npos ||
         !valid_setting_utf8(value) || !path_from_utf8(value).is_absolute())
+        return false;
+    std::memcpy(target, value.data(), value.size());
+    target[value.size()] = '\0';
+    return true;
+}
+
+/* A line of text the player typed, such as a room code or callsign. */
+bool valid_text_setting(std::string_view value)
+{
+    for (const char character : value) {
+        if (static_cast<unsigned char>(character) < ' ' || character == '\x7f')
+            return false;
+    }
+    return !value.empty() && valid_setting_utf8(value);
+}
+
+bool read_text_setting(std::string_view value, char *target, size_t capacity)
+{
+    if (value.size() >= capacity || !valid_text_setting(value))
         return false;
     std::memcpy(target, value.data(), value.size());
     target[value.size()] = '\0';
@@ -216,6 +237,16 @@ void load_launcher_config(const std::filesystem::path &path,
                 read_path_setting(value, options.mt32Roms, sizeof(options.mt32Roms));
             continue;
         }
+        if (key == "net_where") {
+            if (!(options.explicitOptions & SDL_LAUNCHER_EXPLICIT_NET_WHERE))
+                read_text_setting(value, options.netWhere, sizeof(options.netWhere));
+            continue;
+        }
+        if (key == "net_callsign") {
+            if (!(options.explicitOptions & SDL_LAUNCHER_EXPLICIT_NET_CALLSIGN))
+                read_text_setting(value, options.netCallsign, sizeof(options.netCallsign));
+            continue;
+        }
         if (key == "flight_fps") {
             if (!(options.explicitOptions & SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS) &&
                 value.size() < 8) {
@@ -270,6 +301,14 @@ bool save_launcher_config(const std::filesystem::path &path,
     for (const auto &setting : integerSettings)
         output << setting.name << '=' << options.*setting.member << '\n';
     output << "flight_fps=" << flight_fps_text(options.flightFpsHalves) << '\n';
+    const std::string_view netWhere(options.netWhere,
+                                    strnlen(options.netWhere, sizeof(options.netWhere)));
+    if (valid_text_setting(netWhere))
+        output << "net_where=" << netWhere << '\n';
+    const std::string_view netCallsign(options.netCallsign,
+                                       strnlen(options.netCallsign, sizeof(options.netCallsign)));
+    if (valid_text_setting(netCallsign))
+        output << "net_callsign=" << netCallsign << '\n';
     const std::string_view keyBindings(options.keyBindings,
                                        strnlen(options.keyBindings, sizeof(options.keyBindings)));
     if (!keyBindings.empty()) {

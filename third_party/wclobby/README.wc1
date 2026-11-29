@@ -1,0 +1,7 @@
+wclobby, the C ABI over lobbylink's Rust client, is copied from dosbox3d 4901b93a73 (its wclobby/ directory) by bin/sync-wcnet.py.
+
+The files are unmodified: Cargo.toml, Cargo.lock, README.md, include/, src/.
+Run the script again to update them rather than editing them here.
+
+wclobby is under the GNU General Public License, version 2 or later,
+as dosbox3d is (Cargo.toml).

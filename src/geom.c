@@ -1046,6 +1046,10 @@ void remove_object(short obj)
 
     if (obj == -1)
         return;
+#ifdef SDL_PORT
+    if (SdlNetRemoveObject(obj))
+        return;
+#endif
     asObjectScreenXList[obj] = 0x8001;
     asObjDistancesTable[obj] = 0;
     if (obj == nNavPointerObject)

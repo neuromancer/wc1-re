@@ -40,5 +40,6 @@
 #include "audio/originfx.h"
 #include "audio/music.h"
 #include "audio/wave.h"
+#include "net/net.h"
 
 #endif /* SDL_PORT_H */
