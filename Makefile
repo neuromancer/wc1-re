@@ -656,6 +656,7 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/graphics/png.c \
 	src/port/graphics/screenshot.c \
 	src/port/platform/folders.c \
+	src/port/platform/options.c \
 	src/port/input/gyro.c \
 	src/port/input/joystick.c \
 	src/port/input/keymap.c \

@@ -2,55 +2,10 @@
 
 #include "graphics/video_internal.h"
 #include "launcher/launcher_api.h"
+#include "platform/options.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static const char *const g_apszSdlLauncherJoystickModes[] = {
-    "original", "4button-2axis", "4button-4axis", "custom", "steam-deck",
-    "steam-controller"
-};
-
-static const char *const g_apszSdlLauncherMusic[] = {
-    "default", "adlib", "mt32"
-};
-
-static const char *const g_apszSdlLauncherSound[] = {
-    "default", "adlib", "mt32"
-};
-
-static const char *const g_apszSdlLauncherJoystickAxes[] = {
-    "twin-stick-roll", "twin-stick-yaw", "hotas-yaw", "hotas-roll",
-    "linear-throttle", "rudder-yaw", "rudder-roll"
-};
-
-static int SdlFindLauncherChoice(const char *name,
-                                 const char *const *choices, size_t choiceCount)
-{
-    size_t choice;
-
-    for (choice = 0; choice < choiceCount; choice++) {
-        if (strcmp(name, choices[choice]) == 0)
-            return choice;
-    }
-    return -1;
-}
-
-/* The game later changes into GAMEDAT, so keep the ROM folder absolute. */
-static int SdlSetMt32RomArgument(const char *directory, SdlLauncherOptions *options)
-{
-    char current[PATH_MAX];
-
-    if (directory[0] == '\0')
-        return 0;
-    if (directory[0] == '/' || directory[0] == '\\' ||
-        (directory[0] != '\0' && directory[1] == ':'))
-        return SDL_strlcpy(options->mt32Roms, directory, sizeof(options->mt32Roms)) <
-            sizeof(options->mt32Roms);
-    return GetCurrentDirectoryA(sizeof(current), current) &&
-        SDL_snprintf(options->mt32Roms, sizeof(options->mt32Roms), "%s/%s", current,
-                     directory) < (int)sizeof(options->mt32Roms);
-}
 
 static int SdlParsePortArguments(int *argumentCount, char **arguments,
                                   int *useLauncherGui,
@@ -59,12 +14,10 @@ static int SdlParsePortArguments(int *argumentCount, char **arguments,
     char *argument;
     int argumentIndex;
     int outputArgumentIndex;
+    int parsed;
 
     outputArgumentIndex = 1;
-    memset(options, 0, sizeof(*options));
-    options->joystickDeadZone = SDL_JOYSTICK_DEAD_ZONE_ORIGINAL;
-    options->soundDevice = SDL_LAUNCHER_SOUND_UNSET;
-    options->flightFpsHalves = SDL_LAUNCHER_FLIGHT_FPS_NORMAL;
+    SdlSetDefaultOptions(options);
 #ifdef WC1_STATIC_GUI
     *useLauncherGui = *argumentCount == 1;
 #else
@@ -99,127 +52,11 @@ static int SdlParsePortArguments(int *argumentCount, char **arguments,
                 fprintf(stderr, "Invalid voice catalog path.\n");
                 return 0;
             }
-        } else if (strcmp(argument, "--fullscreen") == 0 ||
-                   strcmp(argument, "--windowed") == 0) {
-            options->fullscreen = strcmp(argument, "--fullscreen") == 0;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_FULLSCREEN;
-        } else if (strcmp(argument, "--autosave") == 0 ||
-                   strcmp(argument, "--no-autosave") == 0) {
-            options->autosave = strcmp(argument, "--autosave") == 0;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_AUTOSAVE;
-        } else if (strncmp(argument, "--language=", 11) == 0) {
-            if (strcmp(argument + 11, "en") == 0)
-                options->language = 0;
-            else if (strcmp(argument + 11, "es") == 0)
-                options->language = 1;
-            else if (strcmp(argument + 11, "ja") == 0)
-                options->language = 2;
-            else if (strcmp(argument + 11, "fr") == 0)
-                options->language = 3;
-            else {
-                fprintf(stderr, "Unknown language: %s (use en, es, ja or fr).\n", argument + 11);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_LANGUAGE;
         } else if (strcmp(argument, "--check") == 0) {
             fprintf(stderr, "The --check runtime mode has been removed.\n");
             return 0;
-        } else if (strcmp(argument, "--enhanced") == 0) {
-            options->enhancedRenderer = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_ENHANCED;
-        } else if (strcmp(argument, "--cheats") == 0) {
-            options->cheatMode = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_CHEATS;
         } else if (strcmp(argument, "--joystick-debug") == 0) {
             SdlEnableJoystickDebug();
-        } else if (strcmp(argument, "--joystick-rumble") == 0) {
-            options->joystickRumble = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_RUMBLE;
-        } else if (strcmp(argument, "--joystick-mouse-turning") == 0) {
-            options->joystickMouseTurning = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING;
-        } else if (strcmp(argument, "--gyro-aiming") == 0) {
-            options->gyroAiming = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_GYRO_AIMING;
-        } else if (strncmp(argument, "--joystick-mode=", 16) == 0) {
-            options->joystickMode = SdlFindLauncherChoice(
-                argument + 16, g_apszSdlLauncherJoystickModes,
-                SDL_arraysize(g_apszSdlLauncherJoystickModes));
-            if (options->joystickMode < 0) {
-                fprintf(stderr, "Unknown joystick mode: %s\n",
-                        argument + 16);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_JOYSTICK_MODE;
-        } else if (strncmp(argument, "--joystick-axes=", 16) == 0) {
-            options->joystickAxes = SdlFindLauncherChoice(
-                argument + 16, g_apszSdlLauncherJoystickAxes,
-                SDL_arraysize(g_apszSdlLauncherJoystickAxes));
-            if (options->joystickAxes < 0) {
-                fprintf(stderr, "Unknown joystick axes mode: %s\n",
-                        argument + 16);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_JOYSTICK_AXES;
-        } else if (strncmp(argument, "--joystick-dead-zone=", 21) == 0) {
-            char *end;
-            long percent = strtol(argument + 21, &end, 10);
-
-            if (end == argument + 21 || *end != '\0' || percent < 0 ||
-                percent > SDL_JOYSTICK_DEAD_ZONE_MAXIMUM) {
-                fprintf(stderr, "Invalid joystick dead zone: %s (use 0 to %d percent; "
-                        "the original is %d).\n", argument + 21,
-                        SDL_JOYSTICK_DEAD_ZONE_MAXIMUM, SDL_JOYSTICK_DEAD_ZONE_ORIGINAL);
-                return 0;
-            }
-            options->joystickDeadZone = (int)percent;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_JOYSTICK_DEAD_ZONE;
-        } else if (strncmp(argument, "--music=", 8) == 0) {
-            options->musicDevice = SdlFindLauncherChoice(
-                argument + 8, g_apszSdlLauncherMusic,
-                SDL_arraysize(g_apszSdlLauncherMusic));
-            if (options->musicDevice < 0) {
-                fprintf(stderr, "Unknown music: %s (use default, adlib or mt32)\n",
-                        argument + 8);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MUSIC;
-        } else if (strncmp(argument, "--sound=", 8) == 0) {
-            options->soundDevice = SdlFindLauncherChoice(
-                argument + 8, g_apszSdlLauncherSound,
-                SDL_arraysize(g_apszSdlLauncherSound));
-            if (options->soundDevice < 0) {
-                fprintf(stderr, "Unknown sound: %s (use default, adlib or mt32)\n",
-                        argument + 8);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_SOUND;
-        } else if (strncmp(argument, "--flight-fps=", 13) == 0) {
-            options->flightFpsHalves = SdlParseFlightFps(argument + 13);
-            if (options->flightFpsHalves < 0) {
-                fprintf(stderr, "Invalid spaceflight frame rate: %s "
-                        "(8 to 32, in half steps)\n", argument + 13);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS;
-        } else if (strncmp(argument, "--mt32-roms=", 12) == 0) {
-            if (!SdlSetMt32RomArgument(argument + 12, options)) {
-                fprintf(stderr, "Invalid MT-32 ROM folder: %s\n", argument + 12);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MT32_ROMS;
-            /* A ROM folder alone asks for the MT-32. */
-            if (!(options->explicitOptions & SDL_LAUNCHER_EXPLICIT_MUSIC)) {
-                options->musicDevice = SDL_LAUNCHER_MUSIC_MT32;
-                options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MUSIC;
-            }
-        } else if (strncmp(argument, "--mt32-model=", 13) == 0) {
-            if (SDL_strlcpy(options->mt32Model, argument + 13, sizeof(options->mt32Model)) >=
-                sizeof(options->mt32Model)) {
-                fprintf(stderr, "Invalid MT-32 model: %s\n", argument + 13);
-                return 0;
-            }
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_MT32_MODEL;
         } else if (strcmp(argument, "--mt32-check") == 0) {
             char description[PATH_MAX + 256];
             int usable = SdlDescribeMt32Roms(options->mt32Roms, options->mt32Model,
@@ -227,23 +64,23 @@ static int SdlParsePortArguments(int *argumentCount, char **arguments,
 
             printf("%s\n", description);
             exit(usable ? 0 : 1);
-        } else if (strcmp(argument, "--ega") == 0) {
-            options->egaDither = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_EGA;
-        } else if (strcmp(argument, "--hires-hud") == 0) {
-            options->hiResHudFonts = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_HIRES_HUD;
-        } else if (strcmp(argument, "--interpolate") == 0) {
-            options->frameInterpolation = 1;
-            options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_INTERPOLATION;
+        } else if ((parsed = SdlParseOptionArgument(argument, options)) != 0) {
+            if (parsed < 0)
+                return 0;
         } else {
             if ((argument[0] == '-' ? argument[1] : argument[0]) == 'c') {
                 options->cockpitlessView = 1;
-                options->explicitOptions |= SDL_LAUNCHER_EXPLICIT_COCKPITLESS;
+                SdlMarkOptionGiven(options, SDL_OPTION_FIELD(cockpitlessView));
             }
             arguments[outputArgumentIndex++] = argument;
         }
         argumentIndex++;
+    }
+    /* A ROM folder alone asks for the MT-32. */
+    if (SdlOptionGiven(options, SDL_OPTION_FIELD(mt32Roms)) &&
+        !SdlOptionGiven(options, SDL_OPTION_FIELD(musicDevice))) {
+        options->musicDevice = SDL_LAUNCHER_MUSIC_MT32;
+        SdlMarkOptionGiven(options, SDL_OPTION_FIELD(musicDevice));
     }
     *argumentCount = outputArgumentIndex;
     arguments[outputArgumentIndex] = 0;
@@ -294,6 +131,9 @@ static int SdlOpenLauncherGui(SdlLauncherOptions *options)
 static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
 {
     char directory[SDL_LAUNCHER_DIRECTORY_CAPACITY];
+    const char *joystickMode;
+    const char *joystickAxes;
+
     if (options->campaign < 0 || options->campaign > SDL_LAUNCHER_CAMPAIGN_SM15 ||
         (options->swcDemo && options->campaign != 0) ||
         (options->transferPilot && !options->campaign)) {
@@ -308,19 +148,18 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
     bLaunchSm15 = options->campaign == SDL_LAUNCHER_CAMPAIGN_SM15;
     nLaunchCampaign = bLaunchSm15 ? 2 : options->campaign;
     nPilotTransferState = options->transferPilot != 0;
-    if (options->joystickMode < SDL_LAUNCHER_JOYSTICK_ORIGINAL ||
-        options->joystickMode > SDL_LAUNCHER_JOYSTICK_STEAM_CONTROLLER ||
-        options->joystickAxes < SDL_LAUNCHER_AXES_TWIN_STICK_ROLL ||
-        options->joystickAxes > SDL_LAUNCHER_AXES_RUDDER_ROLL) {
+    joystickMode = SdlOptionChoice(SDL_OPTION_FIELD(joystickMode), options->joystickMode);
+    joystickAxes = SdlOptionChoice(SDL_OPTION_FIELD(joystickAxes), options->joystickAxes);
+    if (joystickMode == NULL || joystickAxes == NULL) {
         fprintf(stderr, "Invalid launcher joystick options.\n");
         return 0;
     }
-    SdlSetJoystickMode(g_apszSdlLauncherJoystickModes[options->joystickMode]);
+    SdlSetJoystickMode(joystickMode);
     if (!SdlSetJoystickSource(options->joystickSource)) {
         fprintf(stderr, "The GUI returned an invalid joystick source.\n");
         return 0;
     }
-    SdlSetJoystickAxesMode(g_apszSdlLauncherJoystickAxes[options->joystickAxes]);
+    SdlSetJoystickAxesMode(joystickAxes);
     SdlSetPadBindings(options->padBindings);
     if (!SdlSetJoystickDeadZone(options->joystickDeadZone)) {
         fprintf(stderr, "Invalid joystick dead zone.\n");

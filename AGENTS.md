@@ -110,6 +110,8 @@ structure. Port files may be split, merged and moved freely.
 - Format: as the original files.
 - Headers: include guards named `SDL_PORT_<NAME>_H`. Include another area's header
   by its path from `src/port/` (`"graphics/video_internal.h"`).
+- A launcher option is defined once, in `platform/options.c`: its settings key,
+  its field in `SdlLauncherOptions`, its values and its command line.
 
 ## Comments
 

@@ -36,29 +36,6 @@ enum SdlLauncherJoystickAxes {
     SDL_LAUNCHER_AXES_RUDDER_ROLL = 6
 };
 
-enum SdlLauncherExplicitOption {
-    SDL_LAUNCHER_EXPLICIT_ENHANCED = 1 << 1,
-    SDL_LAUNCHER_EXPLICIT_EGA = 1 << 2,
-    SDL_LAUNCHER_EXPLICIT_COCKPITLESS = 1 << 3,
-    SDL_LAUNCHER_EXPLICIT_RUMBLE = 1 << 4,
-    SDL_LAUNCHER_EXPLICIT_JOYSTICK_MODE = 1 << 5,
-    SDL_LAUNCHER_EXPLICIT_JOYSTICK_AXES = 1 << 6,
-    SDL_LAUNCHER_EXPLICIT_CHEATS = 1 << 7,
-    SDL_LAUNCHER_EXPLICIT_FULLSCREEN = 1 << 8,
-    SDL_LAUNCHER_EXPLICIT_AUTOSAVE = 1 << 9,
-    SDL_LAUNCHER_EXPLICIT_LANGUAGE = 1 << 10,
-    SDL_LAUNCHER_EXPLICIT_JOYSTICK_DEAD_ZONE = 1 << 11,
-    SDL_LAUNCHER_EXPLICIT_MUSIC = 1 << 12,
-    SDL_LAUNCHER_EXPLICIT_MT32_ROMS = 1 << 13,
-    SDL_LAUNCHER_EXPLICIT_MT32_MODEL = 1 << 14,
-    SDL_LAUNCHER_EXPLICIT_HIRES_HUD = 1 << 15,
-    SDL_LAUNCHER_EXPLICIT_INTERPOLATION = 1 << 16,
-    SDL_LAUNCHER_EXPLICIT_SOUND = 1 << 17,
-    SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS = 1 << 18,
-    SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING = 1 << 19,
-    SDL_LAUNCHER_EXPLICIT_GYRO_AIMING = 1 << 20
-};
-
 /* Spaceflight's frame rate, which the game's speed follows, in half frames a
  * second: Normal is the Kilrathi Saga's 20, Slow 16, and [ and ] in flight
  * set any rate from 8 to 32 in half steps. */
@@ -141,7 +118,8 @@ typedef struct SdlLauncherOptions {
     /* The Custom joystick mode's bindings, one "control=function" line each
      * (see src/port/input/pad_bindings.h); empty for the defaults. */
     char padBindings[SDL_LAUNCHER_PAD_BINDINGS_CAPACITY];
-    /* Command-line values take precedence over saved GUI settings. */
+    /* Bit n: the command line gave g_aSdlOptions[n] (src/port/platform/options.c),
+     * which takes precedence over the saved settings. */
     unsigned int explicitOptions;
 } SdlLauncherOptions;
 

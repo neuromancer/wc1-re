@@ -5,6 +5,7 @@
 #include "launcher_paths.h"
 #include "wc1_logo.h"
 #include "../input/pad_bindings.h"
+#include "../platform/options.h"
 
 #include <SDL.h>
 #include <nfd.h>
@@ -1128,7 +1129,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         return SDL_LAUNCHER_ERROR;
     /* First GUI launch defaults to autosave; saved choices and explicit
      * command-line options take precedence. */
-    if (!(options->explicitOptions & SDL_LAUNCHER_EXPLICIT_AUTOSAVE))
+    if (!SdlOptionGiven(options, SDL_OPTION_FIELD(autosave)))
         options->autosave = 1;
     const auto configPath = launcher_config_path();
     load_launcher_config(configPath, *options);

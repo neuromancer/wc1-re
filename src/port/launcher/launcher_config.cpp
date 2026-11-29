@@ -1,5 +1,6 @@
 #include "launcher_config.h"
 #include "launcher_paths.h"
+#include "../platform/options.h"
 
 #include <SDL_error.h>
 #include <SDL_filesystem.h>
@@ -14,51 +15,6 @@
 
 namespace wc1_launcher {
 namespace {
-
-struct IntegerSetting {
-    std::string_view name;
-    int SdlLauncherOptions::*member;
-    unsigned int explicitOption;
-    int maximum;
-};
-
-constexpr IntegerSetting integerSettings[] = {
-    {"language", &SdlLauncherOptions::language,
-     SDL_LAUNCHER_EXPLICIT_LANGUAGE, 3},
-    {"fullscreen", &SdlLauncherOptions::fullscreen,
-     SDL_LAUNCHER_EXPLICIT_FULLSCREEN, 1},
-    {"autosave", &SdlLauncherOptions::autosave,
-     SDL_LAUNCHER_EXPLICIT_AUTOSAVE, 1},
-    {"enhanced_renderer", &SdlLauncherOptions::enhancedRenderer,
-     SDL_LAUNCHER_EXPLICIT_ENHANCED, 1},
-    {"ega_dither", &SdlLauncherOptions::egaDither,
-     SDL_LAUNCHER_EXPLICIT_EGA, 1},
-    {"hires_hud_fonts", &SdlLauncherOptions::hiResHudFonts,
-     SDL_LAUNCHER_EXPLICIT_HIRES_HUD, 1},
-    {"frame_interpolation", &SdlLauncherOptions::frameInterpolation,
-     SDL_LAUNCHER_EXPLICIT_INTERPOLATION, 1},
-    {"cockpitless_view", &SdlLauncherOptions::cockpitlessView,
-     SDL_LAUNCHER_EXPLICIT_COCKPITLESS, 1},
-    {"cheat_mode", &SdlLauncherOptions::cheatMode,
-     SDL_LAUNCHER_EXPLICIT_CHEATS, 1},
-    {"joystick_rumble", &SdlLauncherOptions::joystickRumble,
-     SDL_LAUNCHER_EXPLICIT_RUMBLE, 1},
-    {"joystick_mode", &SdlLauncherOptions::joystickMode,
-     SDL_LAUNCHER_EXPLICIT_JOYSTICK_MODE, SDL_LAUNCHER_JOYSTICK_STEAM_CONTROLLER},
-    {"joystick_source", &SdlLauncherOptions::joystickSource, 0, SDL_PAD_SOURCE_STEAM_CONTROLLER},
-    {"joystick_axes", &SdlLauncherOptions::joystickAxes,
-     SDL_LAUNCHER_EXPLICIT_JOYSTICK_AXES, SDL_LAUNCHER_AXES_RUDDER_ROLL},
-    {"joystick_dead_zone", &SdlLauncherOptions::joystickDeadZone,
-     SDL_LAUNCHER_EXPLICIT_JOYSTICK_DEAD_ZONE, SDL_JOYSTICK_DEAD_ZONE_MAXIMUM},
-    {"joystick_mouse_turning", &SdlLauncherOptions::joystickMouseTurning,
-     SDL_LAUNCHER_EXPLICIT_MOUSE_TURNING, 1},
-    {"gyro_aiming", &SdlLauncherOptions::gyroAiming,
-     SDL_LAUNCHER_EXPLICIT_GYRO_AIMING, 1},
-    {"music_device", &SdlLauncherOptions::musicDevice,
-     SDL_LAUNCHER_EXPLICIT_MUSIC, SDL_LAUNCHER_MUSIC_MT32},
-    {"sound_device", &SdlLauncherOptions::soundDevice,
-     SDL_LAUNCHER_EXPLICIT_SOUND, SDL_LAUNCHER_SOUND_MT32}
-};
 
 std::string_view trim_setting(std::string_view text)
 {
@@ -129,9 +85,9 @@ bool read_path_setting(std::string_view value, char *target, size_t capacity)
 }
 
 /* A libmt32emu machine id: lowercase letters, digits and underscores. */
-bool valid_machine_id(std::string_view value)
+bool valid_machine_id(std::string_view value, size_t capacity)
 {
-    if (value.empty() || value.size() >= SDL_LAUNCHER_MT32_MODEL_CAPACITY)
+    if (value.empty() || value.size() >= capacity)
         return false;
     for (const char character : value) {
         if (!((character >= 'a' && character <= 'z') ||
@@ -139,6 +95,65 @@ bool valid_machine_id(std::string_view value)
             return false;
     }
     return true;
+}
+
+void read_option(SdlLauncherOptions &options, const SdlOption &option, std::string_view value)
+{
+    char *field = reinterpret_cast<char *>(&options) + option.offset;
+
+    switch (option.kind) {
+    case SDL_OPTION_NUMBER: {
+        int number;
+        const auto result = std::from_chars(value.data(), value.data() + value.size(), number);
+        if (result.ec == std::errc() && result.ptr == value.data() + value.size() &&
+            number >= 0 && number <= option.maximum)
+            std::memcpy(field, &number, sizeof(number));
+        break;
+    }
+    case SDL_OPTION_FRAME_RATE:
+        if (value.size() < 8) {
+            const int halves = SdlParseFlightFps(std::string(value).c_str());
+            if (halves > 0)
+                std::memcpy(field, &halves, sizeof(halves));
+        }
+        break;
+    case SDL_OPTION_PATH:
+        read_path_setting(value, field, option.size);
+        break;
+    case SDL_OPTION_NAME:
+        if (valid_machine_id(value, option.size)) {
+            std::memcpy(field, value.data(), value.size());
+            field[value.size()] = '\0';
+        }
+        break;
+    }
+}
+
+void write_option(std::ostream &output, const SdlLauncherOptions &options, const SdlOption &option)
+{
+    const char *field = reinterpret_cast<const char *>(&options) + option.offset;
+    int number;
+
+    switch (option.kind) {
+    case SDL_OPTION_NUMBER:
+        /* An unset Sound (-1) stays unset. */
+        std::memcpy(&number, field, sizeof(number));
+        if (number >= 0 && number <= option.maximum)
+            output << option.key << '=' << number << '\n';
+        break;
+    case SDL_OPTION_FRAME_RATE:
+        std::memcpy(&number, field, sizeof(number));
+        output << option.key << '=' << flight_fps_text(number) << '\n';
+        break;
+    case SDL_OPTION_PATH:
+        if (field[0] != '\0')
+            output << option.key << "=\"" << field << "\"\n";
+        break;
+    case SDL_OPTION_NAME:
+        if (valid_machine_id(field, option.size))
+            output << option.key << '=' << field << '\n';
+        break;
+    }
 }
 
 } // namespace
@@ -156,13 +171,14 @@ std::filesystem::path launcher_config_path()
     return path;
 }
 
-void load_launcher_config(const std::filesystem::path &path,
+bool load_launcher_config(const std::filesystem::path &path,
                           SdlLauncherOptions &options)
 {
     if (path.empty())
-        return;
+        return false;
     std::ifstream input(path, std::ios::binary);
     std::string line;
+    bool hasLauncherSection = false;
     bool inLauncherSection = false;
     bool inKeysSection = false;
     bool inPadSection = false;
@@ -182,6 +198,7 @@ void load_launcher_config(const std::filesystem::path &path,
             continue;
         if (text.front() == '[') {
             inLauncherSection = text == "[launcher]";
+            hasLauncherSection |= inLauncherSection;
             inKeysSection = text == "[keys]";
             inPadSection = text == "[pad]";
             continue;
@@ -213,51 +230,26 @@ void load_launcher_config(const std::filesystem::path &path,
             read_path_setting(value, options.gameDirectory, sizeof(options.gameDirectory));
             continue;
         }
-        if (key == "mt32_roms") {
-            if (!(options.explicitOptions & SDL_LAUNCHER_EXPLICIT_MT32_ROMS))
-                read_path_setting(value, options.mt32Roms, sizeof(options.mt32Roms));
-            continue;
-        }
-        if (key == "flight_fps") {
-            if (!(options.explicitOptions & SDL_LAUNCHER_EXPLICIT_FLIGHT_FPS) &&
-                value.size() < 8) {
-                const std::string text(value);
-                const int halves = SdlParseFlightFps(text.c_str());
-                if (halves > 0)
-                    options.flightFpsHalves = halves;
-            }
-            continue;
-        }
-        if (key == "mt32_model") {
-            if (!(options.explicitOptions & SDL_LAUNCHER_EXPLICIT_MT32_MODEL) &&
-                valid_machine_id(value)) {
-                std::memcpy(options.mt32Model, value.data(), value.size());
-                options.mt32Model[value.size()] = '\0';
-            }
-            continue;
-        }
-        for (const auto &setting : integerSettings) {
-            if (key != setting.name || (options.explicitOptions & setting.explicitOption))
-                continue;
-            int number;
-            const auto result = std::from_chars(
-                value.data(), value.data() + value.size(), number);
-            if (result.ec == std::errc() && result.ptr == value.data() + value.size() &&
-                number >= 0 && number <= setting.maximum)
-                options.*setting.member = number;
-            break;
-        }
+        const SdlOption *option = SdlFindOption(std::string(key).c_str());
+        if (option != nullptr && !SdlOptionGiven(&options, option->offset))
+            read_option(options, *option, value);
     }
     std::memcpy(options.keyBindings, keyBindings.c_str(), keyBindings.size() + 1);
     std::memcpy(options.padBindings, padBindings.c_str(), padBindings.size() + 1);
+    return hasLauncherSection;
 }
 
 bool save_launcher_config(const std::filesystem::path &path,
                           const SdlLauncherOptions &options)
 {
-    if (path.empty() || std::strpbrk(options.gameDirectory, "\r\n") != nullptr ||
-        std::strpbrk(options.mt32Roms, "\r\n") != nullptr)
+    if (path.empty() || std::strpbrk(options.gameDirectory, "\r\n") != nullptr)
         return false;
+    for (size_t index = 0; index < g_nSdlOptionCount; index++) {
+        if (g_aSdlOptions[index].kind == SDL_OPTION_PATH &&
+            std::strpbrk(reinterpret_cast<const char *>(&options) + g_aSdlOptions[index].offset,
+                         "\r\n") != nullptr)
+            return false;
+    }
     auto temporaryPath = path;
     temporaryPath += ".tmp";
     std::ofstream output(temporaryPath, std::ios::binary | std::ios::trunc);
@@ -265,13 +257,8 @@ bool save_launcher_config(const std::filesystem::path &path,
         return false;
     output << "[launcher]\n"
            << "game_directory=\"" << options.gameDirectory << "\"\n";
-    if (options.mt32Roms[0] != '\0')
-        output << "mt32_roms=\"" << options.mt32Roms << "\"\n";
-    if (valid_machine_id(options.mt32Model))
-        output << "mt32_model=" << options.mt32Model << '\n';
-    for (const auto &setting : integerSettings)
-        output << setting.name << '=' << options.*setting.member << '\n';
-    output << "flight_fps=" << flight_fps_text(options.flightFpsHalves) << '\n';
+    for (size_t index = 0; index < g_nSdlOptionCount; index++)
+        write_option(output, options, g_aSdlOptions[index]);
     const std::string_view keyBindings(options.keyBindings,
                                        strnlen(options.keyBindings, sizeof(options.keyBindings)));
     if (!keyBindings.empty()) {
@@ -305,58 +292,15 @@ std::string flight_fps_text(int halves)
 
 bool save_launcher_flight_fps(const std::filesystem::path &path, int halves)
 {
-    if (path.empty() || halves < SDL_LAUNCHER_FLIGHT_FPS_MINIMUM ||
-        halves > SDL_LAUNCHER_FLIGHT_FPS_MAXIMUM)
+    SdlLauncherOptions options;
+
+    if (halves < SDL_LAUNCHER_FLIGHT_FPS_MINIMUM || halves > SDL_LAUNCHER_FLIGHT_FPS_MAXIMUM)
         return false;
-    std::ifstream input(path, std::ios::binary);
-    if (!input)
+    SdlSetDefaultOptions(&options);
+    if (!load_launcher_config(path, options))
         return false;
-    std::string lines;
-    std::string line;
-    const std::string setting = "flight_fps=" + flight_fps_text(halves);
-    bool inLauncherSection = false;
-    bool written = false;
-    while (std::getline(input, line)) {
-        const auto text = trim_setting(line);
-        if (!text.empty() && text.front() == '[') {
-            /* The [launcher] section ends here: add the rate if it had none. */
-            if (inLauncherSection && !written) {
-                lines += setting + '\n';
-                written = true;
-            }
-            inLauncherSection = text == "[launcher]";
-        } else if (inLauncherSection && !written) {
-            const auto separator = text.find('=');
-            if (separator != std::string_view::npos &&
-                trim_setting(text.substr(0, separator)) == "flight_fps") {
-                lines += setting + '\n';
-                written = true;
-                continue;
-            }
-        }
-        lines += line + '\n';
-    }
-    input.close();
-    if (!written) {
-        if (!inLauncherSection)
-            return false;
-        lines += setting + '\n';
-    }
-    auto temporaryPath = path;
-    temporaryPath += ".tmp";
-    std::ofstream output(temporaryPath, std::ios::binary | std::ios::trunc);
-    if (!output)
-        return false;
-    output << lines;
-    output.close();
-    std::error_code error;
-    if (output) {
-        std::filesystem::rename(temporaryPath, path, error);
-        if (!error)
-            return true;
-    }
-    std::filesystem::remove(temporaryPath, error);
-    return false;
+    options.flightFpsHalves = halves;
+    return save_launcher_config(path, options);
 }
 
 } // namespace wc1_launcher
