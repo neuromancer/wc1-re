@@ -5,6 +5,7 @@
 #include "launcher_paths.h"
 #include "wc1_logo.h"
 #include "../input/pad_bindings.h"
+#include "../net/lobby.h"
 
 #include <SDL.h>
 #include <nfd.h>
@@ -23,6 +24,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -1112,6 +1114,224 @@ private:
     std::shared_ptr<slint::VectorModel<float>> valuesModel;
 };
 
+/* A room's text as the valid UTF-8 Slint requires: a name or line can be
+   cut inside a character, and a peer can send anything. */
+slint::SharedString room_text(std::string_view text)
+{
+    std::string valid;
+    size_t at = 0;
+
+    while (at < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[at]);
+        const size_t length = lead < 0x80 ? 1 : lead >= 0xc2 && lead < 0xe0 ? 2
+            : lead >= 0xe0 && lead < 0xf0 ? 3 : lead >= 0xf0 && lead < 0xf5 ? 4 : 0;
+        char32_t code = length == 1 ? lead : lead & (length == 2 ? 0x1f : length == 3 ? 0x0f : 0x07);
+        size_t index = 1;
+        while (index < length && at + index < text.size() &&
+               (static_cast<unsigned char>(text[at + index]) & 0xc0) == 0x80)
+            code = (code << 6) | (static_cast<unsigned char>(text[at + index++]) & 0x3f);
+        const char32_t least = length == 3 ? 0x800 : length == 4 ? 0x10000 : 0;
+        if (length == 0 || index < length || code < least || code > 0x10ffff ||
+            (code >= 0xd800 && code < 0xe000)) {
+            valid += '?';
+            at += index;
+            continue;
+        }
+        valid.append(text.substr(at, length));
+        at += length;
+    }
+    return slint::SharedString(valid);
+}
+
+/* The Multiplayer tab's room (src/port/net/lobby.h). Joining waits for the
+   lobby server, so it runs on a thread of its own; once in, the room is read
+   ten times a second for its seats and chat. */
+class RoomSession {
+public:
+    explicit RoomSession(const slint::ComponentHandle<LauncherWindow> &launcher)
+        : window(launcher)
+    {
+        window->set_room_available(SdlNetLobbyAvailable() != 0);
+        window->set_room_lines(lines);
+        window->on_room_join_requested([this]() { join(); });
+        window->on_room_leave_requested([this]() { leave(); });
+        window->on_room_chat([this](const slint::SharedString &text) {
+            char said[256];
+            copy_text_option(std::string_view(text), said, sizeof(said));
+            if (window->get_room_joined() && said[0] != '\0') {
+                SdlNetLobbySay(said);
+                tick();
+            }
+        });
+        window->on_room_mission_chosen([this]() {
+            if (window->get_room_joined() && SdlNetLobbyIsHost())
+                SdlNetLobbySetMission(chosen_series(), chosen_mission());
+        });
+    }
+
+    ~RoomSession()
+    {
+        if (joiner.joinable())
+            joiner.join();
+    }
+
+    bool joining() const
+    {
+        return joiner.joinable();
+    }
+
+    /* The mission this launch flies, series 0 for the barracks: the host's
+       choice, which its start tells the room, or the one a guest's host
+       started. */
+    void start(int &series, int &mission)
+    {
+        series = 0;
+        mission = 0;
+        if (!window->get_room_joined())
+            return;
+        if (SdlNetLobbyIsHost()) {
+            series = chosen_series();
+            mission = series > 0 ? chosen_mission() : 0;
+            SdlNetLobbySetMission(series, mission);
+            SdlNetLobbyStart();
+        } else if (!SdlNetLobbyStarted(&series, &mission) || series <= 0) {
+            series = 0;
+            mission = 0;
+        }
+    }
+
+    // The game keeps the room it plays in; otherwise the launcher leaves it.
+    void close(bool playing)
+    {
+        timer.stop();
+        if (joiner.joinable())
+            joiner.join();
+        if (!playing)
+            SdlNetLobbyLeave();
+    }
+
+private:
+    void join()
+    {
+        char code[SDL_LAUNCHER_NET_WHERE_CAPACITY];
+        char name[SDL_LAUNCHER_NET_CALLSIGN_CAPACITY];
+
+        if (joiner.joinable() || window->get_room_joined() || !SdlNetLobbyAvailable())
+            return;
+        copy_text_option(std::string_view(window->get_net_where()), code, sizeof(code));
+        copy_text_option(std::string_view(window->get_net_callsign()), name, sizeof(name));
+        if (code[0] == '\0')
+            return;
+        // The field keeps the code joined, which WCROOM hands the game.
+        window->set_net_where(slint::SharedString(code));
+        window->set_room_error("");
+        window->set_room_joining(true);
+        joiner = std::thread([this, alive = std::weak_ptr<int>(token), room = std::string(code),
+                              pilot = std::string(name)]() {
+            const bool ok = SdlNetLobbyJoin(room.c_str(), pilot.c_str()) != 0;
+            const std::string error = ok ? std::string() : std::string(SdlNetLobbyError());
+            slint::invoke_from_event_loop([this, alive, ok, error, room]() {
+                if (!alive.expired())
+                    joined(ok, error, room);
+            });
+        });
+    }
+
+    void joined(bool ok, const std::string &error, const std::string &room)
+    {
+        joiner.join();
+        window->set_room_joining(false);
+        if (!ok) {
+            window->set_room_error(room_text(error));
+            return;
+        }
+        lines->clear();
+        shownSeats.clear();
+        startHeard = false;
+        window->set_room_code(room_text(room));
+        window->set_room_joined(true);
+        if (SdlNetLobbyIsHost())
+            SdlNetLobbySetMission(chosen_series(), chosen_mission());
+        tick();
+        timer.start(slint::TimerMode::Repeated, std::chrono::milliseconds(100), [this]() { tick(); });
+    }
+
+    void leave()
+    {
+        char line[256];
+
+        if (joiner.joinable())
+            return;
+        timer.stop();
+        SdlNetLobbyLeave();
+        // The room's last lines go with it.
+        while (SdlNetLobbyTakeLine(line, sizeof(line))) {
+        }
+        lines->clear();
+        shownSeats.clear();
+        window->set_room_seats(std::make_shared<slint::VectorModel<RoomSeat>>());
+        window->set_room_joined(false);
+        window->set_room_host(false);
+    }
+
+    void tick()
+    {
+        SdlNetLobbySeat seats[SDL_NET_LOBBY_SEATS];
+        char line[256];
+        int series = 0;
+        int mission = 0;
+
+        SdlNetLobbyPoll();
+        const int count = SdlNetLobbySeats(seats, SDL_NET_LOBBY_SEATS);
+        std::vector<RoomSeat> roster;
+        for (int seat = 0; seat < count; ++seat) {
+            RoomSeat shown;
+            shown.present = seats[seat].present != 0;
+            shown.name = room_text(std::string_view(seats[seat].name,
+                                                    strnlen(seats[seat].name, sizeof(seats[seat].name))));
+            shown.you = seats[seat].self != 0;
+            shown.host = seat == 0 && shown.present;
+            shown.flying = seats[seat].flying != 0;
+            roster.push_back(shown);
+        }
+        if (roster != shownSeats) {
+            shownSeats = roster;
+            window->set_room_seats(std::make_shared<slint::VectorModel<RoomSeat>>(std::move(roster)));
+        }
+        window->set_room_host(SdlNetLobbyIsHost() != 0);
+        while (SdlNetLobbyTakeLine(line, sizeof(line))) {
+            lines->push_back(room_text(line));
+            if (lines->row_count() > 200)
+                lines->erase(0);
+        }
+        // A guest's game starts with the host's, as on dosbox3d's page.
+        if (!startHeard && !SdlNetLobbyIsHost() && SdlNetLobbyStarted(&series, &mission)) {
+            startHeard = true;
+            window->invoke_launch_requested(SDL_LAUNCHER_CAMPAIGN_WC1, false);
+        }
+    }
+
+    int chosen_series() const
+    {
+        return window->get_room_pick_mission() ? std::max(1, window->get_room_series()) : 0;
+    }
+
+    int chosen_mission() const
+    {
+        return std::max(0, window->get_room_mission());
+    }
+
+    slint::ComponentHandle<LauncherWindow> window;
+    slint::Timer timer;
+    std::thread joiner;
+    // Gone with the session, so a join answered after it is ignored.
+    std::shared_ptr<int> token = std::make_shared<int>(0);
+    std::shared_ptr<slint::VectorModel<slint::SharedString>> lines =
+        std::make_shared<slint::VectorModel<slint::SharedString>>();
+    std::vector<RoomSeat> shownSeats;
+    bool startHeard = false;
+};
+
 } // namespace
 
 void SdlSaveLauncherFlightFps(int halves)
@@ -1177,6 +1397,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         stop_calibration();
         pad.hide();
     };
+    RoomSession room(window);
     accepted = false;
     pickerInitialized = false;
     window->set_title_artwork(slint::Image::load_from_data(
@@ -1255,8 +1476,8 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         stop_joysticks();
         return slint::CloseRequestResponse::HideWindow;
     });
-    const auto launch = [&window, &accepted, &installations, &controlsReady, options, stop_joysticks](
-                            int campaign, bool transfer, bool credits) {
+    const auto launch = [&window, &accepted, &installations, &controlsReady, &room, options,
+                         stop_joysticks](int campaign, bool transfer, bool credits) {
         refresh_window(*window, installations);
         if (!window->get_path_valid() || campaign < SDL_LAUNCHER_CAMPAIGN_WC1 ||
             campaign > SDL_LAUNCHER_CAMPAIGN_SM15 || (transfer && !campaign) ||
@@ -1267,9 +1488,12 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
             return;
         // A room or a host to join needs its code or address.
         if (!window->get_net_ready()) {
-            window->set_settings_tab(1);
+            window->set_settings_tab(4);
             return;
         }
+        // The game flies in the room joined here, once the lobby answers.
+        if (room.joining())
+            return;
         std::error_code error;
         const std::string directory(window->get_game_directory());
         const auto absoluteDirectory = fs::absolute(path_from_utf8(directory), error);
@@ -1300,6 +1524,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
             else
                 std::fprintf(stderr, "Too many changed keys to keep.\n");
         }
+        room.start(options->netSeries, options->netMission);
         accepted = true;
         /* Hide while the event loop still runs: on Linux the request takes
            effect only when the loop processes it, so hiding after the loop
@@ -1349,6 +1574,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         stop_calibration();
     });
     slint::run_event_loop();
+    room.close(accepted);
     if (pickerInitialized)
         NFD_Quit();
     stop_joysticks();

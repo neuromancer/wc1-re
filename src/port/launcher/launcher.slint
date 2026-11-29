@@ -7,6 +7,7 @@ import {
     Palette,
     ScrollView,
     Slider,
+    SpinBox,
     TabWidget,
     VerticalBox
 } from "std-widgets.slint";
@@ -20,6 +21,15 @@ export enum LauncherMessage {
     missing-module, unreadable-module, missing-game-file, needs-streams,
     missing-stream-file, picker-failed, picker-init-failed,
     cannot-resolve-directory, cannot-open-directory, dos, kilrathi-saga, mac-demo, mac-retail, fm-towns
+}
+
+// A seat of the joined room (src/port/net/lobby.h); the host holds the first.
+export struct RoomSeat {
+    present: bool,
+    name: string,
+    you: bool,
+    host: bool,
+    flying: bool,
 }
 
 // One window holds the launcher: its settings and the controls in tabs above
@@ -37,7 +47,7 @@ export component LauncherWindow inherits Window {
     // 0 the tabs, 2 the joystick calibration.
     in-out property <int> page: 0;
     // The tab shown: 0 the installation, 1 the options, 2 the joystick, 3 the
-    // keyboard and mouse.
+    // keyboard and mouse, 4 multiplayer.
     in-out property <int> settings-tab: 0;
 
     in property <image> title-artwork;
@@ -97,6 +107,26 @@ export component LauncherWindow inherits Window {
     in-out property <string> net-callsign;
     out property <bool> net-needs-where: root.net-mode == 1 || root.net-mode == 3;
     out property <bool> net-ready: !root.net-needs-where || root.net-where != "";
+    // The room joined here before the game, as dosbox3d's page has it: who
+    // is in it, a chat, and the host's mission. The game flies in it.
+    in property <bool> room-available: true;
+    in property <bool> room-joining;
+    in property <bool> room-joined;
+    in property <string> room-error;
+    in property <string> room-code;
+    in property <bool> room-host;
+    in property <[RoomSeat]> room-seats;
+    in property <[string]> room-lines;
+    // The host's mission: from the barracks, or the series and mission.
+    in-out property <bool> room-pick-mission;
+    in-out property <int> room-series: 1;
+    in-out property <int> room-mission: 0;
+    out property <bool> room-busy: root.room-joining || root.room-joined;
+    property <bool> room-problem: root.net-mode == 1 && (!root.room-available || root.room-error != "");
+    callback room-join-requested();
+    callback room-leave-requested();
+    callback room-chat(string);
+    callback room-mission-chosen();
     in-out property <bool> joystick-rumble;
     in-out property <bool> joystick-mouse-turning;
     in-out property <int> joystick-mode-index;
@@ -550,70 +580,6 @@ export component LauncherWindow inherits Window {
                                 }
                             }
                         }
-
-                        GroupBox {
-                            title: @tr("Multiplayer");
-                            vertical-stretch: 0;
-
-                            VerticalLayout {
-                                spacing: 8px;
-                                alignment: start;
-
-                                HorizontalLayout {
-                                    spacing: 8px;
-
-                                    ComboBox {
-                                        horizontal-stretch: 1;
-                                        model: [
-                                            @tr("Play alone"),
-                                            @tr("Meet in a room"),
-                                            @tr("Host over the network"),
-                                            @tr("Join a host")
-                                        ];
-                                        current-index <=> root.net-mode;
-                                    }
-
-                                    if root.net-needs-where: Text {
-                                        text: root.net-mode == 3 ? @tr("Address") : @tr("Room code");
-                                        vertical-alignment: center;
-                                    }
-
-                                    if root.net-needs-where: LineEdit {
-                                        horizontal-stretch: 1;
-                                        placeholder-text: root.net-mode == 3 ? @tr("host or host:port") : @tr("4 to 64 letters, digits, - or _");
-                                        text <=> root.net-where;
-                                    }
-                                }
-
-                                HorizontalLayout {
-                                    spacing: 8px;
-
-                                    Text {
-                                        text: @tr("Callsign");
-                                        vertical-alignment: center;
-                                    }
-
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        enabled: root.net-mode != 0;
-                                        placeholder-text: @tr("The pilot's own");
-                                        text <=> root.net-callsign;
-                                    }
-                                }
-
-                                Text {
-                                    text: root.net-mode == 1 ? @tr("The first player in the room hosts; the others fly as wingmen.")
-                                        : root.net-mode == 2 ? @tr("Wingmen join this computer's address, on TCP port 13255.")
-                                        : root.net-mode == 3 ? @tr("The host's name or IP address, with :port when it is not 13255.")
-                                        : @tr("Fly co-op with dosbox3d's Wing Commander multiplayer: the host runs the mission, each wingman flies their own ship.");
-                                    color: root.net-ready ? Palette.foreground : #b45f06;
-                                    opacity: root.net-ready ? 0.65 : 1;
-                                    font-size: 12px;
-                                    wrap: word-wrap;
-                                    vertical-stretch: 0;
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -809,6 +775,271 @@ export component LauncherWindow inherits Window {
                         }
                     }
                 }
+
+                Tab {
+                    title: @tr("Multiplayer");
+
+                    VerticalBox {
+                        alignment: root.room-joined ? LayoutAlignment.stretch : LayoutAlignment.start;
+
+                        GroupBox {
+                            title: @tr("Multiplayer");
+                            vertical-stretch: 0;
+
+                            VerticalLayout {
+                                spacing: 8px;
+                                alignment: start;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+
+                                    ComboBox {
+                                        horizontal-stretch: 1;
+                                        enabled: !root.room-busy;
+                                        model: [
+                                            @tr("Play alone"),
+                                            @tr("Meet in a room"),
+                                            @tr("Host over the network"),
+                                            @tr("Join a host")
+                                        ];
+                                        current-index <=> root.net-mode;
+                                    }
+
+                                    if root.net-needs-where: Text {
+                                        text: root.net-mode == 3 ? @tr("Address") : @tr("Room code");
+                                        vertical-alignment: center;
+                                    }
+
+                                    if root.net-needs-where: LineEdit {
+                                        horizontal-stretch: 1;
+                                        enabled: !root.room-busy;
+                                        placeholder-text: root.net-mode == 3 ? @tr("host or host:port") : @tr("4 to 64 letters, digits, - or _");
+                                        text <=> root.net-where;
+                                    }
+
+                                    if root.net-mode == 1: Button {
+                                        text: root.room-joined ? @tr("Leave room")
+                                            : root.room-joining ? @tr("Joining…") : @tr("Join room");
+                                        enabled: root.room-available && !root.room-joining
+                                            && (root.room-joined || root.net-ready);
+                                        clicked => {
+                                            if root.room-joined {
+                                                root.room-leave-requested();
+                                            } else {
+                                                root.room-join-requested();
+                                            }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+
+                                    Text {
+                                        text: @tr("Callsign");
+                                        vertical-alignment: center;
+                                    }
+
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        enabled: root.net-mode != 0 && !root.room-busy;
+                                        placeholder-text: @tr("The pilot's own");
+                                        text <=> root.net-callsign;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.net-mode == 1 && !root.room-available ? @tr("This build has no multiplayer rooms.")
+                                        : root.net-mode == 1 && root.room-error != "" ? @tr("Cannot join the room: {}", root.room-error)
+                                        : root.net-mode == 1 ? @tr("The first player in the room hosts; the others fly as wingmen. Join the room to meet them before you fly.")
+                                        : root.net-mode == 2 ? @tr("Wingmen join this computer's address, on TCP port 13255.")
+                                        : root.net-mode == 3 ? @tr("The host's name or IP address, with :port when it is not 13255.")
+                                        : @tr("Fly co-op with dosbox3d's Wing Commander multiplayer: the host runs the mission, each wingman flies their own ship.");
+                                    color: root.net-ready && !root.room-problem ? Palette.foreground : #b45f06;
+                                    opacity: root.net-ready && !root.room-problem ? 0.65 : 1;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    vertical-stretch: 0;
+                                }
+                            }
+                        }
+
+                        if root.room-joined: GroupBox {
+                            title: @tr("Room {}", root.room-code);
+                            vertical-stretch: 1;
+
+                            VerticalLayout {
+                                spacing: 8px;
+
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    vertical-stretch: 1;
+
+                                    VerticalLayout {
+                                        width: 220px;
+                                        spacing: 6px;
+                                        alignment: start;
+
+                                        for seat in root.room-seats: HorizontalLayout {
+                                            spacing: 6px;
+
+                                            Text {
+                                                text: seat.present ? "●" : "○";
+                                                color: seat.flying ? #1565c0 : seat.present ? #2e7d32 : Palette.foreground;
+                                                vertical-alignment: center;
+                                            }
+
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: seat.present ? seat.name : @tr("Free seat");
+                                                color: Palette.foreground;
+                                                opacity: seat.present ? 1 : 0.65;
+                                                overflow: elide;
+                                                vertical-alignment: center;
+                                            }
+
+                                            Text {
+                                                text: (seat.host ? @tr("host") : "")
+                                                    + (seat.host && (seat.you || seat.flying) ? " · " : "")
+                                                    + (seat.you ? @tr("you") : "")
+                                                    + (seat.you && seat.flying ? " · " : "")
+                                                    + (seat.flying ? @tr("flying") : "");
+                                                color: Palette.foreground;
+                                                opacity: 0.65;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 8px;
+
+                                        Rectangle {
+                                            vertical-stretch: 1;
+                                            min-height: 90px;
+                                            border-width: 1px;
+                                            border-color: Palette.border;
+                                            border-radius: 4px;
+                                            background: Palette.alternate-background;
+
+                                            chat-scroll := ScrollView {
+                                                width: 100%;
+                                                height: 100%;
+                                                content-width: self.visible-width;
+                                                content-height: max(self.visible-height, chat-log.preferred-height);
+                                                // The newest line shows.
+                                                changed content-height => {
+                                                    self.content-y = min(0px, self.visible-height - self.content-height);
+                                                }
+
+                                                chat-log := VerticalLayout {
+                                                    width: chat-scroll.visible-width;
+                                                    padding: 6px;
+                                                    spacing: 2px;
+                                                    alignment: start;
+
+                                                    for line in root.room-lines: Text {
+                                                        text: line;
+                                                        color: Palette.foreground;
+                                                        wrap: word-wrap;
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 8px;
+
+                                            chat-input := LineEdit {
+                                                horizontal-stretch: 1;
+                                                placeholder-text: @tr("Say something to the room");
+                                                accepted(text) => {
+                                                    root.room-chat(text);
+                                                    self.text = "";
+                                                }
+                                            }
+
+                                            Button {
+                                                text: @tr("Send");
+                                                clicked => {
+                                                    root.room-chat(chat-input.text);
+                                                    chat-input.text = "";
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    vertical-stretch: 0;
+
+                                    Text {
+                                        text: @tr("Start");
+                                        vertical-alignment: center;
+                                    }
+
+                                    if root.room-host: ComboBox {
+                                        horizontal-stretch: 1;
+                                        model: [@tr("From the barracks"), @tr("On a mission")];
+                                        current-index: root.room-pick-mission ? 1 : 0;
+                                        selected(_) => {
+                                            root.room-pick-mission = self.current-index == 1;
+                                            root.room-mission-chosen();
+                                        }
+                                    }
+
+                                    if root.room-host && root.room-pick-mission: Text {
+                                        text: @tr("Series");
+                                        vertical-alignment: center;
+                                    }
+
+                                    if root.room-host && root.room-pick-mission: SpinBox {
+                                        minimum: 1;
+                                        maximum: 13;
+                                        value <=> root.room-series;
+                                        edited(_) => {
+                                            root.room-mission-chosen();
+                                        }
+                                    }
+
+                                    if root.room-host && root.room-pick-mission: Text {
+                                        text: @tr("Mission");
+                                        vertical-alignment: center;
+                                    }
+
+                                    if root.room-host && root.room-pick-mission: SpinBox {
+                                        minimum: 0;
+                                        maximum: 3;
+                                        value <=> root.room-mission;
+                                        edited(_) => {
+                                            root.room-mission-chosen();
+                                        }
+                                    }
+
+                                    if !root.room-host: Text {
+                                        horizontal-stretch: 1;
+                                        text: @tr("The host chooses where the game starts.");
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.room-host
+                                        ? @tr("Starting the game here starts it for everyone in the room.")
+                                        : @tr("Your game starts when the host starts theirs.");
+                                    color: Palette.foreground;
+                                    opacity: 0.65;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    vertical-stretch: 0;
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Every tab shares these: the pilot transfers, then the game's
@@ -839,7 +1070,7 @@ export component LauncherWindow inherits Window {
 
                 Button {
                     text: root.swc-demo ? @tr("Start SWC") : @tr("Start WC1");
-                    enabled: root.path-valid;
+                    enabled: root.path-valid && !root.room-joining;
                     primary: true;
                     clicked => {
                         root.launch-requested(0, false);

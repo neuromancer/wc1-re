@@ -158,6 +158,16 @@ static int SdlApplyNetOptions(const SdlLauncherOptions *options)
                 options->netWhere);
         return 0;
     }
+    /* The network flies a room's mission directly, as dosbox3d's page has it. */
+    if (options->netSeries > 0) {
+        char series[12];
+        char mission[12];
+
+        SDL_snprintf(series, sizeof(series), "%d", options->netSeries);
+        SDL_snprintf(mission, sizeof(mission), "%d", options->netMission);
+        if (!SdlSetNetVariable("SERIES", series) || !SdlSetNetVariable("MIS", mission))
+            return 0;
+    }
     if ((options->explicitOptions & SDL_LAUNCHER_EXPLICIT_NET_CALLSIGN) ||
         (options->netMode != SDL_LAUNCHER_NET_ALONE && options->netCallsign[0] != '\0' &&
          !SdlNetVariableSet("WCCALLSIGN")))

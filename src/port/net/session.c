@@ -2282,6 +2282,8 @@ int SdlNetFlyDirectMission(int campaign)
 {
     if (!SdlNetDirectMission(NULL, NULL))
         return 0;
+    /* A throwaway campaign: the player's own autosave is not its to replace. */
+    SdlConfigureAutosave(0);
     StartNewCampaign((short)campaign);
     NetApplyPilotNames();
     stCampaignState.currentSeries = (signed char)stNetConfig.series;

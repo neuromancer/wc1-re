@@ -155,8 +155,10 @@ The port flies co-op missions with the Wing Commander multiplayer of
 [in the browser](https://fireflyk64.github.io/dosbox/): it speaks the same
 messages, so any mix of them can share a game. The host's game runs the
 mission; each wingman flies their own ship. As in dosbox3d, the settings are
-environment variables, which the launcher's **Multiplayer** choices and the
-`--room`, `--host-game` and `--join` options also set:
+environment variables, which the launcher's **Multiplayer** tab and the
+`--room`, `--host-game` and `--join` options also set. In the tab, **Join room**
+shows who is in the room, browser players too, with a chat; the host picks the
+mission, and its **Start** starts everyone's game:
 
 | Variable | Effect |
 | --- | --- |
