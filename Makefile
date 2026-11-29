@@ -836,7 +836,7 @@ $(MODERN_GUI_TARGET): $(MODERN_GUI_GAME_OBJS) $(MODERN_GUI_SRCS) Makefile | $(SW
 		-DCMAKE_CXX_COMPILER="$(MODERN_CXX)" \
 		-DCMAKE_BUILD_TYPE=$(MODERN_GUI_BUILD_TYPE) \
 		-DWC1_GAME_OBJECTS="$(subst $(MODERN_SPACE),;,$(MODERN_GUI_CMAKE_OBJECTS))" \
-		-DWC1_GAME_LIBRARIES="$(subst $(MODERN_SPACE),;,$(strip $(MODERN_GUI_NET_LIBS)))" \
+		-DWC1_GAME_LIBRARIES="$(MODERN_GUI_NET_LIBS)" \
 		-DWC1_GAME_SANITIZERS=$(if $(MODERN_SANITIZER_FLAGS),ON,OFF) \
 		-DWC1_GUI_OUTPUT_DIRECTORY="$(abspath $(MODERN_OUT_DIR))" \
 		$$(cat $(MODERN_GUI_BUILD_DIR)/moved-cmake-args 2>/dev/null) \
@@ -931,22 +931,18 @@ MODERN_LOBBY ?= $(if $(shell command -v cargo 2>/dev/null),1,0)
 WCLOBBY_DIR = third_party/wclobby
 WCLOBBY_TARGET_DIR = $(MODERN_OUT_DIR)/wclobby
 WCLOBBY_LIB = $(WCLOBBY_TARGET_DIR)/release/libwclobby.a
-WCLOBBY_SYSTEM_LIBS = -lpthread -lm -ldl
-ifeq ($(UNAME_S),Darwin)
-WCLOBBY_SYSTEM_LIBS = -Wl,-framework,Security -Wl,-framework,CoreFoundation \
-	-Wl,-framework,SystemConfiguration
-endif
-ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
-WCLOBBY_SYSTEM_LIBS = -lws2_32 -luserenv -lbcrypt -lntdll -lcrypt32 -lsecur32
-endif
+# What the static library needs from the system, as cargo says it: rustc's
+# native-static-libs and the build scripts' search paths (Windows' import
+# libraries come in crates).
+WCLOBBY_LINK = $(WCLOBBY_TARGET_DIR)/link-flags
 MODERN_NET_LOBBY_FLAG = $(MODERN_OUT_DIR)/net-lobby.flag
 ifeq ($(MODERN_LOBBY),1)
-MODERN_NET_LIBS = $(abspath $(WCLOBBY_LIB)) $(WCLOBBY_SYSTEM_LIBS)
+MODERN_NET_LIBS = $(abspath $(WCLOBBY_LIB)) $$(cat $(WCLOBBY_LINK))
 MODERN_GUI_NET_LIBS = $(abspath $(WCLOBBY_LIB))
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 MODERN_GUI_NET_LIBS = $(shell cygpath -m $(abspath $(WCLOBBY_LIB)))
 endif
-MODERN_GUI_NET_LIBS += $(WCLOBBY_SYSTEM_LIBS)
+MODERN_GUI_NET_LIBS := $(MODERN_GUI_NET_LIBS);$$(tr ' ' ';' < $(WCLOBBY_LINK))
 MODERN_NET_LOBBY_OBJS = $(addprefix $(MODERN_OUT_DIR)/obj/port/net/,transport.o lobby.o)
 $(MODERN_NET_LOBBY_OBJS): MODERN_CPPFLAGS += -DSDL_NET_LOBBY=1 -I$(WCLOBBY_DIR)/include
 $(MODERN_NET_LOBBY_OBJS): $(WCLOBBY_LIB)
@@ -964,8 +960,15 @@ $(WCLOBBY_LIB): $(wildcard $(WCLOBBY_DIR)/src/*.rs $(WCLOBBY_DIR)/Cargo.*) \
 		echo "MODERN_LOBBY=1 needs Rust's cargo to build wclobby." >&2; \
 		exit 1; \
 	}
-	cargo build --release --locked --manifest-path $(WCLOBBY_DIR)/Cargo.toml \
-		--target-dir $(WCLOBBY_TARGET_DIR)
+	@mkdir -p $(WCLOBBY_TARGET_DIR)
+	cargo rustc --release --locked --manifest-path $(WCLOBBY_DIR)/Cargo.toml \
+		--target-dir $(WCLOBBY_TARGET_DIR) -- --print native-static-libs \
+		2> $(WCLOBBY_TARGET_DIR)/rustc.log || \
+		{ cat $(WCLOBBY_TARGET_DIR)/rustc.log >&2; exit 1; }
+	{ cat $(WCLOBBY_TARGET_DIR)/release/build/*/output 2>/dev/null | \
+		sed -n 's/^cargo:rustc-link-search=\(native=\)\{0,1\}\(.*\)$$/-L\2/p' | sort -u; \
+	  sed -n 's/.*native-static-libs: //p' $(WCLOBBY_TARGET_DIR)/rustc.log | \
+		sed 's/-framework \([^ ]*\)/-Wl,-framework,\1/g'; } | tr '\n' ' ' > $(WCLOBBY_LINK)
 	@touch $@
 
 .PHONY: FORCE
