@@ -3154,9 +3154,17 @@ void update_cockpit(void)
     check_target();
     repair_internal_damage();
     if (cMissionObjectiveCountValue != 0)
+#ifdef SDL_PORT
+        /* The frame count is a short: past 32767 it wraps negative, and %
+           would pick an objective before the table, as the original read. */
+        update_objective_location(
+            (short)((unsigned short)nCurrentSpaceFrameValue %
+                    (short)cMissionObjectiveCountValue));
+#else
         update_objective_location(
             (nCurrentSpaceFrameValue %
                     (short)cMissionObjectiveCountValue));
+#endif
     if (nCameraViewMode == 0) {
         if (bCockpitlessView == 0)
             RestoreCockpitExplosionBackground();
