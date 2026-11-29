@@ -468,6 +468,9 @@ void SdlSetJoystickRetryMode(int enabled)
     joystickRetryMode = enabled != 0;
     if (enabled) {
         SdlRefreshJoysticks();
+        /* A press SDL has not read yet, as during the fade before a retry
+           prompt, would otherwise come after the flush and answer it. */
+        SDL_PumpEvents();
         SDL_FlushEvents(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLERBUTTONUP);
         SDL_FlushEvents(SDL_JOYBUTTONDOWN, SDL_JOYBUTTONUP);
     }

@@ -1363,8 +1363,9 @@ static int SwcConfirmMissionRetry(SDL_Window *window, SDL_Renderer *renderer,
     int result = SWC_MOVIE_ERROR;
     const char *prompt = C_("font0", "Enter/A/1: Retry  Esc/B/2: Continue story");
 
-    SDL_FlushEvents(SDL_KEYDOWN, SDL_KEYUP);
+    /* Retry mode reads the input still pending; then drop its keys too. */
     SdlSetJoystickRetryMode(1);
+    SDL_FlushEvents(SDL_KEYDOWN, SDL_KEYUP);
     for (;;) {
         if (SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) != 0 ||
             SDL_RenderClear(renderer) != 0 ||
