@@ -37,16 +37,11 @@ LIBRARIAN = $(WIBO) compilers/msvc420/bin/LIB.EXE
 UASM_DIR = compilers/uasm
 UASM = out/uasm/uasm
 
-# UASM's generic Makefile only builds for Unix (-D __UNIX__ pulls in
-# sys/mman.h, which MinGW doesn't have); its GccWin.mak targets MinGW/Cygwin
-# natively with -D__NT__ and a self-contained CC recipe, so CC is not passed
-# there.  MinGW also ships no cc, so HOST_CC defaults to gcc on those hosts.
+# MinGW lacks UASM's Unix headers and cc: build it with GccWin.mak and gcc,
+# allowing its implicit declarations, which newer GCC rejects.
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
 HOST_CC ?= gcc
 UASM_MAKEFILE := GccWin.mak
-# Newer GCC errors (not just warns) on calls to undeclared functions in
-# UASM's own sources; GccWin.mak predates that default, unlike the Unix
-# Makefile which already disables it.
 UASM_MAKE_CC_ARG := extra_c_flags="-DNDEBUG -O2 -fomit-frame-pointer -Wno-implicit-function-declaration -Wno-incompatible-pointer-types"
 else
 HOST_CC ?= cc
