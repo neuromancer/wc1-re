@@ -36,7 +36,23 @@ LIBRARIAN = $(WIBO) compilers/msvc420/bin/LIB.EXE
 # UASM, a MASM-compatible assembler built from its submodule, reproduces them.
 UASM_DIR = compilers/uasm
 UASM = out/uasm/uasm
+
+# UASM's generic Makefile only builds for Unix (-D __UNIX__ pulls in
+# sys/mman.h, which MinGW doesn't have); its GccWin.mak targets MinGW/Cygwin
+# natively with -D__NT__ and a self-contained CC recipe, so CC is not passed
+# there.  MinGW also ships no cc, so HOST_CC defaults to gcc on those hosts.
+ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
+HOST_CC ?= gcc
+UASM_MAKEFILE := GccWin.mak
+# Newer GCC errors (not just warns) on calls to undeclared functions in
+# UASM's own sources; GccWin.mak predates that default, unlike the Unix
+# Makefile which already disables it.
+UASM_MAKE_CC_ARG := extra_c_flags="-DNDEBUG -O2 -fomit-frame-pointer -Wno-implicit-function-declaration -Wno-incompatible-pointer-types"
+else
 HOST_CC ?= cc
+UASM_MAKEFILE := Makefile
+UASM_MAKE_CC_ARG := CC=$(HOST_CC)
+endif
 
 # MSVC takes Windows paths. The recipes pass /I paths through the shell, so
 # those double their backslashes; the INCLUDE and LIB variables do not.
@@ -331,12 +347,13 @@ $(UASM):
 	@test -f $(UASM_DIR)/gccmod.inc || \
 		(echo "Error: $(UASM_DIR) is empty; run 'git submodule update --init'." >&2 && exit 1)
 	@echo "Building UASM..."
-	@$(MAKE) -C $(UASM_DIR) CC=$(HOST_CC) OUTD=$(abspath $(dir $@)) \
+	@$(MAKE) -C $(UASM_DIR) -f $(UASM_MAKEFILE) $(UASM_MAKE_CC_ARG) \
+		OUTD=$(abspath $(dir $@)) \
 		$(addprefix $(abspath $(dir $@))/,main.o $(UASM_OBJS)) \
 		> $(dir $@)build.log 2>&1 || (cat $(dir $@)build.log >&2; exit 1)
 	@$(HOST_CC) $(addprefix $(dir $@),main.o $(UASM_OBJS)) -o $@
 
-UASM_OBJS = $(shell sed -n 's|^\$$(OUTD)/\([A-Za-z0-9_]*\.o\).*|\1|p' \
+UASM_OBJS = $(shell sed -n "s|^\$$(OUTD)/\([A-Za-z0-9_]*\.o\).*|\1|p" \
 	$(UASM_DIR)/gccmod.inc)
 
 # ---------------------------------------------------------------------------
