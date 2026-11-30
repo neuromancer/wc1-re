@@ -642,6 +642,10 @@ static void SdlHandleMouseWheelEvent(const SDL_MouseWheelEvent *event)
     int scanCode;
     int wheelY;
 
+    /* The wheel is spaceflight's throttle. Elsewhere its = would answer
+       prompts: that scan code is also Enter's virtual key. */
+    if (!SdlSpaceflightInputActive())
+        return;
     wheelY = event->y;
     if (event->direction == SDL_MOUSEWHEEL_FLIPPED)
         wheelY = -wheelY;
