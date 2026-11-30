@@ -106,6 +106,8 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
   mouse wheel on the throttle.
 - A game speed choice: **Normal** (the Kilrathi Saga's 20 FPS), **Slow**
   (16 FPS), or `[` and `]` in flight.
+- A retry after a lost mission, from its start or from where the autopilot
+  last brought you (`C`, X on a gamepad).
 - Optional extras: an enhanced renderer that draws ships at full resolution and
   the HUD's text at double resolution, in Trov's double-resolution cockpit font
   for English, German, Spanish and French; Smooth spaceflight; EGA colours; the

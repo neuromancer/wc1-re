@@ -14,6 +14,12 @@ void SdlResumeAutosave(int resumeAutosave);
 void SdlAutosaveCampaign(void);
 void SdlCaptureMissionCheckpoint(void);
 void SdlRestoreMissionCheckpoint(void);
+/* An autopilot arrival: the checkpoint the retry prompt can return to. */
+void SdlCaptureFlightCheckpoint(void);
+/* After init_mission on a return to that checkpoint: the mission and the
+   ships flying with the player as they were there, starting at its nav
+   point. */
+void SdlResumeFlightCheckpoint(void);
 int SdlRetryMission(void);
 
 #ifdef __cplusplus

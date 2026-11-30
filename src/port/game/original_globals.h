@@ -32,6 +32,10 @@ extern short nPendingMedalIndex; /* 0x004688e4 */
 extern short nPostSeriesSequence; /* 0x004688e8 */
 extern int bAlternateChaseView; /* 0x00468ffc */
 extern int bInitialFormationSetup; /* 0x00465c84 */
+struct ShortRect;
+struct ModalTextPanel;
+extern struct ShortRect stModalTextBounds; /* 0x00469440 */
+extern struct ModalTextPanel *pModalTextPanel; /* 0x00469448 */
 extern int anPilotTurnInterval[18]; /* 0x00465fc8 */
 extern int bMouseAfterburnerControl; /* 0x0046a02c */
 extern unsigned char bFlightRollLatch; /* 0x0046a050 */

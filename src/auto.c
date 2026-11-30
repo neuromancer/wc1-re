@@ -353,6 +353,10 @@ void auto_pilot_sequence(void)
                 (stSpaceBufferViewport.right - stSpaceBufferViewport.left) / 2,
                 nCurrentViewCenterPosY);
         }
+#ifdef SDL_PORT
+        /* The retry prompt can return a lost mission here. */
+        SdlCaptureFlightCheckpoint();
+#endif
     }
 }
 

@@ -350,6 +350,8 @@ retry_mission:
     /* The launch draws the cockpit's displays, and RunSpaceFlight redraws
      * one only when it changes: the hi-res HUD session starts here. */
     SdlBeginHiResHudFlight();
+    /* A return to the last autopilot checkpoint flies on from there. */
+    SdlResumeFlightCheckpoint();
 #endif
     LaunchPlayerShip();
     flightResult = RunSpaceFlight(-1);

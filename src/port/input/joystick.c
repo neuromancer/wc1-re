@@ -1247,6 +1247,8 @@ void SdlTranslateSwcJoystickEvent(SDL_Event *event, int flight)
         else if (button == SDL_PORT_JOYSTICK_BUTTON_B ||
                  button == SDL_PORT_JOYSTICK_BUTTON_BACK)
             key = SDLK_ESCAPE;
+        else if (button == SDL_PORT_JOYSTICK_BUTTON_X)
+            key = SDLK_c;
     } else if (button == SDL_PORT_JOYSTICK_BUTTON_BACK) {
         /* In flight View steps through the views of F1-F3: cockpit, battle
            and chase, then cockpit again. Elsewhere it is Escape. */
@@ -1353,6 +1355,8 @@ void SdlHandleJoystickButtonEvent(SDL_JoystickID instanceId,
             else if (button == SDL_PORT_JOYSTICK_BUTTON_B ||
                      button == SDL_PORT_JOYSTICK_BUTTON_BACK)
                 QueueInputEvent(INPUT_EVENT_KEY_DOWN, 0, 0, VK_ESCAPE, 0, 0, 0);
+            else if (button == SDL_PORT_JOYSTICK_BUTTON_X)
+                QueueInputEvent(INPUT_EVENT_KEY_DOWN, 0, 0, 'C', 0, 0, 0);
         }
         return;
     }
