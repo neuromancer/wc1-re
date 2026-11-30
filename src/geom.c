@@ -1273,6 +1273,11 @@ void transform_objects_to_your_view(void)
                                        &aObjectViewPositionsList[
                                            obj],
                                        EYE_OBJECT);
+#ifdef SDL_PORT
+            /* Smooth spaceflight turns the view between steps more finely
+               than the eye's axes hold. */
+            SdlRefineViewPosition(&direction, &aObjectViewPositionsList[obj]);
+#endif
             if (aObjectViewPositionsList[obj].z <
                 asObjectCollisionRadius[EYE_OBJECT] * 0x100) {
                 asObjectScreenXList[obj] = 0x8001;

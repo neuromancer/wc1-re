@@ -23,6 +23,10 @@ void SdlRecordDrawnFlightView(void);
    (outside such a frame, it does nothing). */
 int SdlBeginInterpolatedFlightFrame(int alpha);
 void SdlEndInterpolatedFlightFrame(void);
+struct FixedVector;
+/* In such a frame, an object's view position from the eye's axes before
+   they were rounded, so that a slow turn moves the view evenly. */
+void SdlRefineViewPosition(const struct FixedVector *direction, struct FixedVector *view);
 void SdlCaptureFlightView(void);
 void SdlDeferFlightFrame(int flightLoop);
 void SdlSetViewOverlaySubtitle(short colour, const char *text);

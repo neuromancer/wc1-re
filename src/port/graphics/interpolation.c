@@ -8,6 +8,7 @@
 
 #include "video_internal.h"
 
+#include <math.h>
 #include <stddef.h>
 
 /* Orientation vectors are Q8; a step turning more than this per component
@@ -438,6 +439,11 @@ static void RestoreFlightState(void)
     }
 }
 
+/* The eye's axes between steps (right, up and forward), unrounded: rounded
+   to Q8, a slow turn's frames would turn by uneven amounts. */
+static double g_aadPreciseEye[3][3];
+static int g_bPreciseEye;
+
 static int Lerp(int previous, int current, int alpha)
 {
     return previous + (int)(((int64_t)current - previous) * alpha / 256);
@@ -502,6 +508,30 @@ static int64_t EyeStepSpeed(void)
     return speed;
 }
 
+/* Part of the way from one step's axis to the next, as long as the steps'
+   axes make it there, so that the view keeps its scale. */
+static void PreciseAxis(double *axis, const FixedVector *previous,
+                        const FixedVector *current, int alpha)
+{
+    double t = alpha / 256.0;
+    double from = sqrt((double)previous->x * previous->x +
+                       (double)previous->y * previous->y +
+                       (double)previous->z * previous->z);
+    double to = sqrt((double)current->x * current->x + (double)current->y * current->y +
+                     (double)current->z * current->z);
+    double length;
+    int component;
+
+    axis[0] = previous->x + (current->x - previous->x) * t;
+    axis[1] = previous->y + (current->y - previous->y) * t;
+    axis[2] = previous->z + (current->z - previous->z) * t;
+    length = sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+    if (length > 0) {
+        for (component = 0; component < 3; component++)
+            axis[component] *= (from + (to - from) * t) / length;
+    }
+}
+
 /* Moves each object part of the way back to its previous pose. Replaced
    objects, jumps and sharp turns show the step's pose. */
 static void InterpolatePoses(int alpha)
@@ -543,6 +573,13 @@ static void InterpolatePoses(int alpha)
                 INTERPOLATION_MAX_TURN &&
             LargestDifference(&aShipUpVector[obj], &g_aPreviousUp[obj]) <=
                 INTERPOLATION_MAX_TURN) {
+            if (obj == EYE_OBJECT) {
+                PreciseAxis(g_aadPreciseEye[0], &g_aPreviousRight[obj], &aShipRightVector[obj],
+                            alpha);
+                PreciseAxis(g_aadPreciseEye[1], &g_aPreviousUp[obj], &aShipUpVector[obj], alpha);
+                PreciseAxis(g_aadPreciseEye[2], &g_aPreviousFwd[obj], &aShipFwdVec[obj], alpha);
+                g_bPreciseEye = 1;
+            }
             LerpVector(&aShipFwdVec[obj], &g_aPreviousFwd[obj], alpha);
             LerpVector(&aShipRightVector[obj], &g_aPreviousRight[obj], alpha);
             LerpVector(&aShipUpVector[obj], &g_aPreviousUp[obj], alpha);
@@ -552,6 +589,7 @@ static void InterpolatePoses(int alpha)
 
 int SdlBeginInterpolatedFlightFrame(int alpha)
 {
+    g_bPreciseEye = 0;
     if (!g_bFrameInterpolation || !SaveFlightState())
         return 0;
     if (g_bPreviousPosesValid && alpha < 256)
@@ -560,8 +598,27 @@ int SdlBeginInterpolatedFlightFrame(int alpha)
     return 1;
 }
 
+/* transform_objects_to_your_view between steps: the view position from the
+   eye's unrounded axes, as dot_product takes it from the rounded ones. */
+void SdlRefineViewPosition(const FixedVector *direction, FixedVector *view)
+{
+    double x = direction->x;
+    double y = direction->y;
+    double z = direction->z;
+
+    if (!g_bPreciseEye)
+        return;
+    view->x = (int)((x * g_aadPreciseEye[0][0] + y * g_aadPreciseEye[0][1] +
+                     z * g_aadPreciseEye[0][2]) / 256.0);
+    view->y = (int)((x * g_aadPreciseEye[1][0] + y * g_aadPreciseEye[1][1] +
+                     z * g_aadPreciseEye[1][2]) / 256.0);
+    view->z = (int)((x * g_aadPreciseEye[2][0] + y * g_aadPreciseEye[2][1] +
+                     z * g_aadPreciseEye[2][2]) / 256.0);
+}
+
 void SdlEndInterpolatedFlightFrame(void)
 {
+    g_bPreciseEye = 0;
     if (!g_bInterpolatedPass)
         return;
     g_bInterpolatedPass = 0;

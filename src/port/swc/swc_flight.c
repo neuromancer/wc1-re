@@ -1082,6 +1082,7 @@ static void SwcTransformObjectsToView(void)
             continue;
         view = &aObjectViewPositionsList[object];
         transform_to_objects_frame(&direction, view, EYE_OBJECT);
+        SdlRefineViewPosition(&direction, view);
         if (view->z < eyeRadius || view->z == 0 || DivideFixed(view->z, distance) < 0x94)
             continue;
         radius = asObjectCollisionRadius[object] * 256;
