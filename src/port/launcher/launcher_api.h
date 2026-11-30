@@ -89,6 +89,8 @@ typedef struct SdlLauncherOptions {
      * steps (src/port/graphics/interpolation.c). */
     int frameInterpolation;
     int cockpitlessView;
+    /* Asteroid fields as WCAT plays them (src/port/game/hazards.c). */
+    int fairAsteroids;
     int cheatMode;
     int joystickRumble;
     int joystickMode;

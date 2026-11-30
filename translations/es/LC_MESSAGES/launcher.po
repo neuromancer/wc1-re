@@ -200,6 +200,14 @@ msgctxt "LauncherWindow"
 msgid "Cockpitless view"
 msgstr "Vista sin cabina"
 
+msgctxt "LauncherWindow"
+msgid "Fairer asteroid fields"
+msgstr "Campos de asteroides más justos"
+
+msgctxt "LauncherWindow"
+msgid "Fewer and slower rocks, as in WCAT"
+msgstr "Menos rocas y más lentas, como en WCAT"
+
 #: src/port/launcher/launcher.slint:227
 msgctxt "LauncherWindow"
 msgid "Cheat mode"

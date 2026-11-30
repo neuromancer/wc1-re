@@ -109,7 +109,8 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
 - Optional extras: an enhanced renderer that draws ships at full resolution and
   the HUD's text at double resolution, in Trov's double-resolution cockpit font
   for English, German, Spanish and French; Smooth spaceflight; EGA colours; the
-  restored startup intro; a cockpitless view; and a cheat mode.
+  restored startup intro; a cockpitless view; fairer asteroid fields, as in
+  AllTinker's [WCAT](https://alltinker.itch.io/wcat); and a cheat mode.
 
 ## Controls
 
@@ -157,6 +158,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck`, `steam-controller` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 | `--gyro-aiming` | A controller's gyroscope turns the ship |
+| `--fair-asteroids` | Fewer asteroids and mines, and slower rocks aimed at the ship |
 
 ## Build from source
 

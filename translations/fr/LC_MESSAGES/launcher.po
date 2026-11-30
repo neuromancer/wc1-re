@@ -168,6 +168,14 @@ msgid "Cockpitless view"
 msgstr "Vue sans cockpit"
 
 msgctxt "LauncherWindow"
+msgid "Fairer asteroid fields"
+msgstr "Champs d'astéroïdes plus équitables"
+
+msgctxt "LauncherWindow"
+msgid "Fewer and slower rocks, as in WCAT"
+msgstr "Des rochers moins nombreux et plus lents, comme dans WCAT"
+
+msgctxt "LauncherWindow"
 msgid "Cheat mode"
 msgstr "Mode triche"
 

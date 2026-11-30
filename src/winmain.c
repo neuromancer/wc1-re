@@ -241,7 +241,11 @@ void init_hazard(short obj, FixedVector position, short moving)
         } else {
             travelTime = (travelTime -
                                  RandomBelowOrEqual(difficulty()));
+#ifdef SDL_PORT
+            travelTime = MaxShort(SdlHazardMinimumTravelTime(), travelTime);
+#else
             travelTime = MaxShort(7, travelTime);
+#endif
         }
         ScaleFixedVector(&aShipVelocity[0],
                          travelTime << 8, &vector);
@@ -255,7 +259,11 @@ void init_hazard(short obj, FixedVector position, short moving)
     } else {
         point_at(obj, pActiveHazardField->center);
         skew_randomly(obj, 1);
+#ifdef SDL_PORT
+        if (RandomBelow(100) < SdlStillAsteroidChance())
+#else
         if (RandomBelow(100) < 20)
+#endif
             speed = 0;
         else
             speed = asteroid_velocity();
@@ -447,9 +455,15 @@ void update_hazards(void)
         else
             emptySlot = slot;
     }
+#ifdef SDL_PORT
+    if (emptySlot != -1 &&
+        RandomBelowOrEqual(215) <
+            nHazardReferenceSpeed + SdlHazardSpawnBias())
+#else
     if (emptySlot != -1 &&
         RandomBelowOrEqual(215) <
             nHazardReferenceSpeed + 30)
+#endif
         abHazardObjects[emptySlot] = make_hazard();
 }
 

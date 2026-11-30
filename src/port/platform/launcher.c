@@ -223,6 +223,7 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
         SdlEnableEgaDither();
     SdlSetHiResHudFonts(options->hiResHudFonts && !options->swcDemo);
     SdlSetFrameInterpolation(options->frameInterpolation);
+    SdlSetFairAsteroids(options->fairAsteroids);
     if (options->cheatMode) {
         /* CheckLauncherAndConfig (0x401d10) applies this same combination
          * for Saga's Cheater registry setting. Both SDL data paths share it. */

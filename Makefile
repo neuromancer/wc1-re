@@ -629,6 +629,7 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/game/fmtowns.c \
 	src/port/game/towns_text.c \
 	src/port/game/autosave.c \
+	src/port/game/hazards.c \
 	src/port/swc/swc_save.c \
 	src/port/swc/swc_flight.c \
 	src/port/swc/swc_raster.c \

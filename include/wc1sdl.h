@@ -15,6 +15,7 @@
 #include "input/events.h"
 #include "game/original_globals.h"
 #include "game/autosave.h"
+#include "game/hazards.h"
 #include "swc/swc_save.h"
 #include "graphics/video.h"
 #include "graphics/hires_hud.h"

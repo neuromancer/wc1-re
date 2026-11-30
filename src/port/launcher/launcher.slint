@@ -78,6 +78,7 @@ export component LauncherWindow inherits Window {
     in-out property <bool> hires-hud-fonts;
     in-out property <bool> frame-interpolation;
     in-out property <bool> cockpitless-view;
+    in-out property <bool> fair-asteroids;
     in-out property <bool> cheat-mode;
     // Spaceflight's frame rate, which the game's speed follows, in half frames
     // a second (SdlLauncherFlightFps): Normal 40, the Kilrathi Saga's 20 FPS,
@@ -494,6 +495,21 @@ export component LauncherWindow inherits Window {
                                         height: 26px;
                                         text: @tr("Cockpitless view");
                                         checked <=> root.cockpitless-view;
+                                    }
+
+                                    CheckBox {
+                                        height: 26px;
+                                        text: @tr("Fairer asteroid fields");
+                                        checked <=> root.fair-asteroids;
+                                    }
+
+                                    Text {
+                                        text: @tr("Fewer and slower rocks, as in WCAT");
+                                        color: Palette.foreground;
+                                        opacity: 0.65;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                        vertical-stretch: 0;
                                     }
 
                                     CheckBox {

@@ -1187,6 +1187,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     window->set_hires_hud_fonts(options->hiResHudFonts != 0);
     window->set_frame_interpolation(options->frameInterpolation != 0);
     window->set_cockpitless_view(options->cockpitlessView != 0);
+    window->set_fair_asteroids(options->fairAsteroids != 0);
     window->set_cheat_mode(options->cheatMode != 0);
     window->set_joystick_rumble(options->joystickRumble != 0);
     window->set_joystick_mouse_turning(options->joystickMouseTurning != 0);
@@ -1359,6 +1360,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     options->hiResHudFonts = window->get_hires_hud_fonts();
     options->frameInterpolation = window->get_frame_interpolation();
     options->cockpitlessView = window->get_cockpitless_view();
+    options->fairAsteroids = window->get_fair_asteroids();
     options->cheatMode = window->get_cheat_mode();
     options->joystickRumble = window->get_joystick_rumble();
     options->joystickMouseTurning = window->get_joystick_mouse_turning();

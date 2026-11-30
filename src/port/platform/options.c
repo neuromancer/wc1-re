@@ -46,6 +46,8 @@ const SdlOption g_aSdlOptions[] = {
      .flag = "--interpolate"},
     /* Set on the command line by the original's c argument (launcher.c). */
     {.key = "cockpitless_view", SDL_OPTION_AT(cockpitlessView), .maximum = 1},
+    {.key = "fair_asteroids", SDL_OPTION_AT(fairAsteroids), .maximum = 1,
+     .flag = "--fair-asteroids"},
     {.key = "cheat_mode", SDL_OPTION_AT(cheatMode), .maximum = 1, .flag = "--cheats"},
     {.key = "joystick_rumble", SDL_OPTION_AT(joystickRumble), .maximum = 1,
      .flag = "--joystick-rumble"},
