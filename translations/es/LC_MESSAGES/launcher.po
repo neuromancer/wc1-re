@@ -1517,8 +1517,8 @@ msgid "SWC keeps the WCAT four-axis layout in the Custom mode."
 msgstr "SWC mantiene la asignación WCAT de cuatro ejes en el modo personalizado."
 
 msgctxt "ControlsView"
-msgid "SWC keeps the WCAT four-axis layout in the Steam Deck mode."
-msgstr "SWC mantiene la asignación WCAT de cuatro ejes en el modo Steam Deck."
+msgid "SWC keeps the WCAT four-axis layout in the Steam Deck / Steam Controller 2 mode."
+msgstr "SWC mantiene la asignación WCAT de cuatro ejes en el modo Steam Deck / Steam Controller 2."
 
 #: src/port/launcher/controls.slint:745
 msgctxt "ControlsView"
@@ -1782,8 +1782,8 @@ msgid "Axes"
 msgstr "Ejes"
 
 msgctxt "LauncherWindow"
-msgid "Steam Deck"
-msgstr "Steam Deck"
+msgid "Steam Deck / Steam Controller 2"
+msgstr "Steam Deck / Steam Controller 2"
 
 msgctxt "LauncherWindow"
 msgid "Left: roll + speed · Right: yaw + pitch"
@@ -1878,16 +1878,16 @@ msgid "Automatic"
 msgstr "Automático"
 
 msgctxt "LauncherWindow"
-msgid "Steam Controller"
-msgstr "Steam Controller"
+msgid "Steam Controller (2015)"
+msgstr "Steam Controller (2015)"
 
 msgctxt "LauncherWindow"
 msgid "Stick: roll + speed · Right pad: yaw + pitch"
 msgstr "Palanca: alabeo + velocidad · Panel der.: guiñada + cabeceo"
 
 msgctxt "ControlsView"
-msgid "SWC keeps the WCAT four-axis layout in the Steam Controller mode."
-msgstr "SWC mantiene la asignación WCAT de cuatro ejes en el modo Steam Controller."
+msgid "SWC keeps the WCAT four-axis layout in the Steam Controller (2015) mode."
+msgstr "SWC mantiene la asignación WCAT de cuatro ejes en el modo Steam Controller (2015)."
 
 msgctxt "ControlsView"
 msgid "Click a binding or press its control to change it. The grips mirror the left pad's ← and →."

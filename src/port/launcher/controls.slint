@@ -1308,8 +1308,8 @@ export component ControlsView inherits Rectangle {
                     ? @tr("In menus, button 1 selects, buttons 2 and 9 go back, button 3 presses Space and hat 1 moves.")
                     : @tr("In menus, A selects, B and Back go back, X presses Space and the D-pad moves."))
                 + (root.joystick-mode == 3 ? " " + @tr("SWC keeps the WCAT four-axis layout in the Custom mode.")
-                    : root.joystick-mode == 4 ? " " + @tr("SWC keeps the WCAT four-axis layout in the Steam Deck mode.")
-                    : root.joystick-mode == 5 ? " " + @tr("SWC keeps the WCAT four-axis layout in the Steam Controller mode.") : "");
+                    : root.joystick-mode == 4 ? " " + @tr("SWC keeps the WCAT four-axis layout in the Steam Deck / Steam Controller 2 mode.")
+                    : root.joystick-mode == 5 ? " " + @tr("SWC keeps the WCAT four-axis layout in the Steam Controller (2015) mode.") : "");
         }
         if root.deck-view {
             return (root.custom && root.pad-device.connected && !root.pad-device.mapped

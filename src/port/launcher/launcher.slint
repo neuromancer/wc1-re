@@ -584,8 +584,8 @@ export component LauncherWindow inherits Window {
                                     @tr("WCAT — four buttons / two axes"),
                                     @tr("WCAT — four buttons / four axes"),
                                     @tr("Custom — your own bindings"),
-                                    @tr("Steam Deck"),
-                                    @tr("Steam Controller")
+                                    @tr("Steam Deck / Steam Controller 2"),
+                                    @tr("Steam Controller (2015)")
                                 ];
                                 current-index <=> root.joystick-mode-index;
                             }
@@ -622,8 +622,8 @@ export component LauncherWindow inherits Window {
                             }
                             if root.joystick-mode-index == 3 && !root.swc-demo: ComboBox {
                                 horizontal-stretch: 2;
-                                model: [@tr("Automatic"), @tr("Gamepad"), @tr("Steam Deck"), @tr("ControlSource" => "Joystick"),
-                                    @tr("Steam Controller")];
+                                model: [@tr("Automatic"), @tr("Gamepad"), @tr("Steam Deck / Steam Controller 2"), @tr("ControlSource" => "Joystick"),
+                                    @tr("Steam Controller (2015)")];
                                 current-index <=> root.joystick-source-index;
                             }
                             if root.joystick-mode-index >= 4 && !root.swc-demo: Text {

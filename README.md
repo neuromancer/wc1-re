@@ -95,7 +95,7 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
 
 - A resizable window, fullscreen, aspect-correct 4:3 presentation, and
   screenshots.
-- Gamepads, flight sticks, the Steam Deck and the Steam Controller, with
+- Gamepads, flight sticks, the Steam Deck and both Steam Controllers, with
   rumble, gyro aiming and WCAT-style four-button controls; the launcher shows
   every binding, changes them, and calibrates the joystick.
 - Fixes to the 1996 release, such as correctly scaled planets, static on
@@ -130,17 +130,19 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
 
 The launcher's **Joystick** and **Keyboard and mouse** tabs show every binding
 and change them. In the **Custom** control mode, any gamepad or flight stick
-input can take any flight action. The **Steam Deck** mode follows the layout
-from [#32](https://github.com/neuromancer/wc1-re/issues/32), with the rear
-buttons mirroring the D-pad. The **Steam Controller** mode shares it, with the
+input can take any flight action. The **Steam Deck / Steam Controller 2** mode
+follows the layout from [#32](https://github.com/neuromancer/wc1-re/issues/32),
+with the rear buttons mirroring the D-pad; the 2026 Steam Controller has the
+Deck's controls. The game's SDL 2 predates that controller, so play it through
+Steam Input. The **Steam Controller (2015)** mode shares the layout, with the
 right pad for yaw and pitch, A for the next target, and the grips mirroring the
-left pad's ← and →; without Steam, the game reads the controller itself.
+left pad's ← and →; without Steam, the game reads that controller itself.
 **Mouse turning speed** makes a stick turn no
 faster than the mouse usually does, instead of a little above the ship's
 rated speed at full push. **Gyro aiming** turns the ship as far as the
 controller turns, on top of the sticks, when the game reads a controller with a
-gyroscope itself: the Steam Deck, the Steam Controller, or a PlayStation or
-Switch controller.
+gyroscope itself: the Steam Deck, the 2015 Steam Controller, or a PlayStation
+or Switch controller.
 
 As in the original, a mission ends only by landing on the *Tiger's Claw*,
 ejecting, or dying; quit from the barracks menu.
