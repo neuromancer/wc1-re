@@ -139,6 +139,17 @@ static SDL_Renderer *swcCockpitRenderer;
 static SDL_Texture *swcCockpitCanvas; /* Borrowed from the flight host. */
 static SwcTextFont swcCockpitFont;
 static SDL_Color swcCockpitColors[256];
+/* The Mac cockpit palettes' glare and target-box inks, which every model
+   shares and the 3DO's data lacks. */
+static const struct SwcInk {
+    unsigned char index;
+    SDL_Color color;
+} swcMaskInks[] = {
+    {129, {254, 254, 254, 255}}, {131, {222, 231, 232, 255}}, {140, {174, 189, 196, 255}},
+    {144, {171, 167, 162, 255}}, {161, {132, 123, 121, 255}}, {176, {100, 99, 99, 255}},
+    {191, {254, 0, 0, 255}}, {192, {84, 72, 74, 255}}, {212, {171, 0, 0, 255}},
+    {236, {82, 0, 0, 255}}, {237, {24, 24, 24, 255}}, {253, {8, 0, 0, 255}}
+};
 static int swcCockpitDrawing;
 static int swcCockpitDrawResult;
 static short swcMalfunctionTicks[9];
@@ -585,6 +596,34 @@ static void SwcFreeCockpitShape(SwcCockpitShape *shape)
     memset(shape, 0, sizeof(*shape));
 }
 
+/* The 3DO recolours a mask cel through its PLUT; as on the Mac, make it a
+   white mask for colour modulation to ink. */
+static SDL_Texture *SwcCreate3doMaskTexture(const SwcBuffer *set, uint32_t index)
+{
+    SwcFrame frame;
+    SDL_Surface *surface;
+    SDL_Texture *texture = NULL;
+    uint32_t *pixels;
+    size_t count;
+    size_t pixel;
+
+    if (SwcGetFramePtr(set, index, &frame) != 0)
+        return NULL;
+    surface = SDL_CreateRGBSurfaceWithFormat(0, frame.width, frame.height, 32,
+                                             SDL_PIXELFORMAT_ARGB8888);
+    if (surface == NULL)
+        return NULL;
+    pixels = surface->pixels;
+    count = (size_t)frame.width * frame.height;
+    if (SwcDecodeArgbFrame(&frame, pixels, count) == 0) {
+        for (pixel = 0; pixel < count; pixel++)
+            pixels[pixel] = pixels[pixel] != 0 ? 0xffffffff : 0;
+        texture = SDL_CreateTextureFromSurface(swcCockpitRenderer, surface);
+    }
+    SDL_FreeSurface(surface);
+    return texture;
+}
+
 static int SwcLoadCockpitShape(const SwcCmf *cmf, const char *type,
                                uint32_t chunk, uint32_t count,
                                SwcCockpitShape *shape)
@@ -593,6 +632,7 @@ static int SwcLoadCockpitShape(const SwcCmf *cmf, const char *type,
     SwcFrame frame;
     SDL_Color maskColors[256];
     uint32_t image;
+    int mask;
     int result = -1;
 
     /* MacDrawColor2 replaces every nonzero source pixel with the ink.
@@ -622,10 +662,13 @@ static int SwcLoadCockpitShape(const SwcCmf *cmf, const char *type,
         };
         if (frame.width == 0 || frame.height == 0)
             continue;
-        shape->frames[image].texture =
-            SdlCreateSwcTexture(swcCockpitRenderer, &set, image,
-                shape == &swcCockpitShapes[SWC_SPACE_GLARE] ||
-                shape == &swcCockpitShapes[SWC_TARGET_BRACKETS] ? maskColors : swcCockpitColors);
+        mask = shape == &swcCockpitShapes[SWC_SPACE_GLARE] ||
+            shape == &swcCockpitShapes[SWC_TARGET_BRACKETS];
+        if (mask && SwcUsing3doArchive())
+            shape->frames[image].texture = SwcCreate3doMaskTexture(&set, image);
+        else
+            shape->frames[image].texture = SdlCreateSwcTexture(swcCockpitRenderer, &set, image,
+                mask ? maskColors : swcCockpitColors);
         if (shape->frames[image].texture == NULL ||
             SdlLoadSwcRasterImage(&set, image, &shape->frames[image].image) != 0)
             goto done;
@@ -721,6 +764,8 @@ int SdlInitSwcCockpit(SDL_Renderer *renderer, const SwcCmf *cockpit,
     swcCockpitCanvas = canvas;
     swcCockpitCmf = cockpit;
     memcpy(swcCockpitColors, colors, sizeof(swcCockpitColors));
+    for (index = 0; SwcUsing3doArchive() && index < SDL_arraysize(swcMaskInks); index++)
+        swcCockpitColors[swcMaskInks[index].index] = swcMaskInks[index].color;
     for (index = 0; index < SDL_arraysize(chunks); index++) {
         shared = index == SWC_SCANNER_CONTACTS || index == SWC_RETICLE ||
             index == SWC_COCKPIT_SPARKS || index == SWC_TARGET_BRACKETS ||

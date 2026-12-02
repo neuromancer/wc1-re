@@ -312,8 +312,12 @@ static int SwcLoad3doFont(SDL_Renderer *renderer, SwcTextFont *font, const char 
                 (character / 16 * (int)height + y) * surface->pitch) + character % 16 * cell;
             for (x = 0; x < cell; x++) {
                 coverage = file.data[glyph + y * rowBytes + x / 2] >> (x % 2 == 0 ? 4 : 0) & 15;
-                row[x] = (uint32_t)(coverage * 17) << 24 | 0xffffff;
-                if (coverage != 0 && character >= 'A' - 32 && character <= 'Z' - 32)
+                /* The glyphs' 4-bit coverage was made for a television; scaled
+                 * up, it blurs. Ink from a quarter coverage up, solid. */
+                if (coverage < 4)
+                    continue;
+                row[x] = 0xffffffff;
+                if (character >= 'A' - 32 && character <= 'Z' - 32)
                     font->baseline = SDL_max(font->baseline, y + 1);
             }
         }
