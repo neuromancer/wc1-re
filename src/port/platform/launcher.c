@@ -3,6 +3,7 @@
 #include "graphics/video_internal.h"
 #include "launcher/launcher_api.h"
 #include "platform/options.h"
+#include "swc/swc.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -222,6 +223,7 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
     if (options->egaDither && !options->swcDemo)
         SdlEnableEgaDither();
     SdlSetHiResHudFonts(options->hiResHudFonts && !options->swcDemo);
+    SdlSetSwcHiResText(options->hiResHudFonts && options->swcDemo);
     SdlSetFrameInterpolation(options->frameInterpolation);
     SdlSetFairAsteroids(options->fairAsteroids);
     if (options->cheatMode) {

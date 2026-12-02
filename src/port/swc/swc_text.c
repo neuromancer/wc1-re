@@ -10,6 +10,15 @@
 #include <CoreGraphics/CoreGraphics.h>
 #endif
 
+#define STBTT_STATIC
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "../../../third_party/stb/stb_truetype.h"
+
+/* Anonymous Pro (third_party/anonymouspro), embedded by the build. */
+extern const unsigned char abSwcHudTrueType[];
+
+static int swcHiResText;
+
 SDL_Texture *SdlCreateSwcFont(SDL_Renderer *renderer)
 {
     SDL_Surface *surface;
@@ -422,6 +431,100 @@ ready:
     return 0;
 }
 
+/* The launcher's hi-res HUD fonts draw flight text from Anonymous Pro at the
+ * window's resolution. */
+void SdlSetSwcHiResText(int enabled)
+{
+    swcHiResText = enabled != 0;
+}
+
+/* Anonymous Pro with size pixels to the em, as the Mac's point sizes,
+ * rasterized at the renderer's scale. Glyph cells, bearings, advances and the
+ * baseline are in those finer pixels. */
+static int SwcLoadHiResFont(SDL_Renderer *renderer, SwcTextFont *font, int size)
+{
+    stbtt_fontinfo info;
+    SDL_Surface *surface;
+    SDL_Rect *cell;
+    unsigned char *bitmap;
+    uint32_t *row;
+    float scaleX;
+    float scaleY;
+    float pixels;
+    int scale;
+    int ascent;
+    int descent;
+    int gap;
+    int advance;
+    int bearing;
+    int left;
+    int top;
+    int width;
+    int height;
+    int cellWidth;
+    int cellHeight;
+    int character;
+    int x;
+    int y;
+
+    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+    scale = SDL_clamp((int)SDL_ceilf(SDL_max(scaleX, scaleY)), 2, 8);
+    if (!stbtt_InitFont(&info, abSwcHudTrueType, 0))
+        return SDL_SetError("Invalid SWC HUD font");
+    pixels = stbtt_ScaleForMappingEmToPixels(&info, (float)(size * scale));
+    stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
+    font->baseline = scale + (int)SDL_ceilf(ascent * pixels);
+    cellHeight = font->baseline + (int)SDL_ceilf(-descent * pixels) + scale;
+    cellWidth = (size + 2) * scale;
+    surface = SDL_CreateRGBSurfaceWithFormat(0, 16 * cellWidth, 6 * cellHeight, 32,
+                                             SDL_PIXELFORMAT_ARGB8888);
+    if (surface == NULL)
+        return -1;
+    SDL_FillRect(surface, NULL, 0);
+    for (character = 0; character < 95; character++) {
+        cell = &font->glyphs[character];
+        *cell = (SDL_Rect){character % 16 * cellWidth, character / 16 * cellHeight,
+                           cellWidth, cellHeight};
+        stbtt_GetCodepointHMetrics(&info, character + 32, &advance, &bearing);
+        font->advances[character] = (int)SDL_lroundf(advance * pixels);
+        font->bearings[character] = scale;
+        bitmap = stbtt_GetCodepointBitmap(&info, pixels, pixels, character + 32,
+                                          &width, &height, &left, &top);
+        for (y = 0; bitmap != NULL && y < height; y++) {
+            if (font->baseline + top + y < 0 || font->baseline + top + y >= cellHeight)
+                continue;
+            row = (uint32_t *)((uint8_t *)surface->pixels +
+                (cell->y + font->baseline + top + y) * surface->pitch) + cell->x;
+            for (x = 0; x < width; x++) {
+                if (scale + left + x >= 0 && scale + left + x < cellWidth)
+                    row[scale + left + x] = (uint32_t)bitmap[y * width + x] << 24 | 0xffffff;
+            }
+        }
+        stbtt_FreeBitmap(bitmap, NULL);
+    }
+    font->texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_FreeSurface(surface);
+    if (font->texture == NULL ||
+        SDL_SetTextureScaleMode(font->texture, SDL_ScaleModeLinear) != 0 ||
+        SDL_SetTextureBlendMode(font->texture, SDL_BLENDMODE_BLEND) != 0)
+        return -1;
+    font->scale = scale;
+    return 0;
+}
+
+/* Flight text, which reaches the window at its own resolution. */
+int SdlCreateSwcHudTextFont(SDL_Renderer *renderer, SwcTextFont *font, int size)
+{
+    if (swcHiResText) {
+        SDL_zero(*font);
+        if (SwcLoadHiResFont(renderer, font, size) == 0)
+            return 0;
+        SDL_DestroyTexture(font->texture);
+        SDL_ClearError();
+    }
+    return SdlCreateSwcTextFont(renderer, font, size);
+}
+
 /* CODE_03 GetLineLength and CODE_06 tprintf: integer glyph advances, with
  * the supplied origin on the baseline. Color changes keep the same pen. */
 int SdlSwcTextWidth(const SwcTextFont *font, const char *text)
@@ -434,7 +537,29 @@ int SdlSwcTextWidth(const SwcTextFont *font, const char *text)
         character = character < 32 || character > 126 ? '?' - 32 : character - 32;
         width += font->advances[character];
     }
-    return width;
+    return font->scale > 1 ? (width + font->scale / 2) / font->scale : width;
+}
+
+/* A hi-res font's glyphs land between game pixels. */
+static int SwcDrawHiResText(SDL_Renderer *renderer, const SwcTextFont *font,
+                            int x, int baseline, const char *text)
+{
+    SDL_FRect destination;
+    float scale = (float)font->scale;
+    float pen = (float)x;
+    unsigned char character;
+
+    while (*text != 0 && pen < SWC_FRAME_WIDTH) {
+        character = *text++;
+        character = character < 32 || character > 126 ? '?' - 32 : character - 32;
+        destination = (SDL_FRect){pen - font->bearings[character] / scale,
+            baseline - font->baseline / scale, font->glyphs[character].w / scale,
+            font->glyphs[character].h / scale};
+        if (SDL_RenderCopyF(renderer, font->texture, &font->glyphs[character], &destination) != 0)
+            return -1;
+        pen += font->advances[character] / scale;
+    }
+    return 0;
 }
 
 int SdlDrawSwcProportionalText(SDL_Renderer *renderer, const SwcTextFont *font,
@@ -445,6 +570,8 @@ int SdlDrawSwcProportionalText(SDL_Renderer *renderer, const SwcTextFont *font,
 
     if (SDL_SetTextureColorMod(font->texture, ink.r, ink.g, ink.b) != 0)
         return -1;
+    if (font->scale > 1)
+        return SwcDrawHiResText(renderer, font, x, baseline, text);
     while (*text != 0 && x < SWC_FRAME_WIDTH) {
         character = *text++;
         character = character < 32 || character > 126 ? '?' - 32 : character - 32;

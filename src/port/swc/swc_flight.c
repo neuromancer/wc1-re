@@ -1691,7 +1691,7 @@ static int SwcRunFlightScene(enum SwcFlightScene scene, int canContinue)
         cViewObject = 1;
         SdlPlaySwcMusic("VICTORY.MooV", 50);
     } else {
-        if (SdlCreateSwcTextFont(swcCinemaRenderer, &font, 10) != 0)
+        if (SdlCreateSwcHudTextFont(swcCinemaRenderer, &font, 10) != 0)
             goto done;
         cViewObject = 0;
         remove_nav_pointer();
@@ -2079,7 +2079,7 @@ int SdlRunSwcMission(const char *missionPath, int cockpitless, int fullscreen,
         SDL_SetTextureBlendMode(swcRasterCanvas, SDL_BLENDMODE_BLEND) != 0 ||
         (threeDo && SdlSetSwcPremultipliedBlend(swcRasterCanvas) != 0))
         goto done;
-    if (SdlCreateSwcTextFont(renderer, &swcPauseFont, 10) != 0)
+    if (SdlCreateSwcHudTextFont(renderer, &swcPauseFont, 10) != 0)
         goto done;
     /* Prepare shared mission state for the briefing map. No flight ticks or
        player input run while visiting the carrier or watching launch. */

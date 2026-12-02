@@ -17,4 +17,10 @@ the Pillow and FreeType versions used. Normal builds and game installations
 need neither Pillow nor the TTF: the SDL renderer creates an atlas from the
 compiled bitmap. No SDL2_ttf dependency or system-font lookup is involved.
 
-SDL2 release packaging includes `SWC-HUD-FONT-OFL.txt` for the embedded glyphs.
+With the launcher's hi-res HUD fonts on, Super Wing Commander draws its flight
+text from this font at the window's resolution: the build embeds the unmodified
+TTF after checking the SHA-256 above (`bin/compileTrueTypeFont.py`), and
+stb_truetype (`third_party/stb`) rasterizes it.
+
+SDL2 release packaging includes `SWC-HUD-FONT-OFL.txt` for the embedded font
+and glyphs.

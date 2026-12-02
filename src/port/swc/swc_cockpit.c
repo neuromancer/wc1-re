@@ -781,7 +781,7 @@ int SdlInitSwcCockpit(SDL_Renderer *renderer, const SwcCmf *cockpit,
                                &swcDeadVduShapes[index]) != 0)
             goto done;
     }
-    if (SdlCreateSwcTextFont(renderer, &swcCockpitFont, 9) != 0)
+    if (SdlCreateSwcHudTextFont(renderer, &swcCockpitFont, 9) != 0)
         goto done;
     result = 0;
 done:

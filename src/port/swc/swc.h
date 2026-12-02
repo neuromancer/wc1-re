@@ -287,8 +287,13 @@ typedef struct SwcTextFont {
     int advances[95];
     int baseline;
     int bearings[95];
+    int scale; /* Above 1, the atlas and metrics are in pixels this much finer. */
 } SwcTextFont;
 int SdlCreateSwcTextFont(SDL_Renderer *renderer, SwcTextFont *font, int size);
+/* Flight text drawn straight to the window: Anonymous Pro at the window's
+ * resolution while hi-res text is on, otherwise SdlCreateSwcTextFont's. */
+void SdlSetSwcHiResText(int enabled);
+int SdlCreateSwcHudTextFont(SDL_Renderer *renderer, SwcTextFont *font, int size);
 int SdlSwcTextWidth(const SwcTextFont *font, const char *text);
 int SdlDrawSwcProportionalText(SDL_Renderer *renderer, const SwcTextFont *font,
                                 int x, int baseline, SDL_Color ink, const char *text);

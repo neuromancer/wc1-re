@@ -467,7 +467,7 @@ export component LauncherWindow inherits Window {
                                     CheckBox {
                                         height: 26px;
                                         text: @tr("Hi-res HUD fonts");
-                                        enabled: root.enhanced-renderer && !root.swc-demo;
+                                        enabled: root.swc-demo || root.enhanced-renderer;
                                         checked <=> root.hires-hud-fonts;
                                     }
 

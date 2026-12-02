@@ -731,6 +731,7 @@ MODERN_MUNT_OBJS = $(patsubst %.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_MUNT_SRCS
 MODERN_GAME_HOST_OBJS = \
 	$(MODERN_OUT_DIR)/obj/towns_font.o \
 	$(MODERN_OUT_DIR)/obj/hires_cockpit_font.o \
+	$(MODERN_OUT_DIR)/obj/swc_hud_truetype.o \
 	$(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_GAME_HOST_SRCS)) \
 	$(patsubst src/%.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_GAME_HOST_CXX_SRCS)) \
 	$(MODERN_YMFM_OBJS) $(MODERN_MUNT_OBJS)
@@ -888,6 +889,16 @@ $(MODERN_OUT_DIR)/hires_cockpit_font.c: $(HIRES_FONTS) bin/compileHiResFont.py
 		--font $(HIRES_FONT_DIR)/cockpit-font-2x-fr.bin abHiResCockpitFontFr nHiResCockpitFontFrSize
 
 $(MODERN_OUT_DIR)/obj/hires_cockpit_font.o: $(MODERN_OUT_DIR)/hires_cockpit_font.c | modern-check-deps
+	@mkdir -p $(dir $@)
+	$(MODERN_CC) $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
+
+# SWC's hi-res flight text: Anonymous Pro (SIL OFL 1.1, see its README.md).
+$(MODERN_OUT_DIR)/swc_hud_truetype.c: third_party/anonymouspro/AnonymousPro-Regular.ttf bin/compileTrueTypeFont.py
+	@mkdir -p $(dir $@)
+	python3 bin/compileTrueTypeFont.py $@ $< abSwcHudTrueType nSwcHudTrueTypeSize \
+		--sha256 46d8b9a5f4b38fc9d30f3cdd676d4c6f78a9bef949bb1a8304216cc731eb87f8
+
+$(MODERN_OUT_DIR)/obj/swc_hud_truetype.o: $(MODERN_OUT_DIR)/swc_hud_truetype.c | modern-check-deps
 	@mkdir -p $(dir $@)
 	$(MODERN_CC) $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
 
