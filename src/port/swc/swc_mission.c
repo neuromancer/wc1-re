@@ -3,14 +3,18 @@
  * set_sphere_point +0x000c and Set_up_ship_info +0x1340. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 
 #include <limits.h>
 #include <string.h>
 
+/* The Mac data's CMFs/Data.CMF, or the 3DO files' packet archive. */
 int SdlFindSwcMissionData(char *path, unsigned long capacity)
 {
     SDL_RWops *file;
 
+    if (SdlResolvePath("gamedat/gamedat", path, capacity) && SwcIs3doArchive(path))
+        return 1;
     if (!SdlResolvePath("CMFs/Data.CMF", path, capacity))
         return 0;
     file = SDL_RWFromFile(path, "rb");

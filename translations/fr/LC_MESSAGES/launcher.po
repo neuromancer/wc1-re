@@ -288,6 +288,10 @@ msgid "SWC Mac"
 msgstr "SWC Mac"
 
 msgctxt "LauncherWindow"
+msgid "SWC 3DO"
+msgstr "SWC 3DO"
+
+msgctxt "LauncherWindow"
 msgid "Start SM1"
 msgstr "Lancer SM1"
 

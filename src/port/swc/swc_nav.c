@@ -2,6 +2,7 @@
  * The Mac map uses 32-bit world units and its own layout, not WC1 SetScale. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 #include "swc_map.h"
 
 typedef struct SwcNavArt {
@@ -404,7 +405,8 @@ static int SwcDrawComputerLoadout(SDL_Renderer *renderer, SDL_Texture *canvas,
             return -1;
         row++;
         if ((!slots[index].disabled && ticks % 20 < 10) ||
-            weapons[type - OBJECT_TYPE_LASER_CANNON].pixels == NULL)
+            (weapons[type - OBJECT_TYPE_LASER_CANNON].pixels == NULL &&
+             weapons[type - OBJECT_TYPE_LASER_CANNON].argb == NULL))
             continue;
         placement = aSwcComputerWeaponLayout[slots[index].hardpoint];
         if (SdlDrawSwcRotatedImage(renderer, canvas, &weapons[type - OBJECT_TYPE_LASER_CANNON],
@@ -481,8 +483,11 @@ int SdlShowSwcComputer(SDL_Window *window, SDL_Renderer *renderer, const char *r
         SDL_SetError("Unsupported SWC computer ship silhouette");
         goto done;
     }
+    if (SwcUsing3doArchive())
+        SwcGet3doUiColors(colors);
     if (!SdlResolvePath("CMFs/ComputerInflight.CMF", path, sizeof(path)) ||
-        SwcCMOpen(path, &cmf) != 0 || SwcReadPalette(resourceFork, 250, colors) != 0 ||
+        SwcCMOpen(path, &cmf) != 0 ||
+        (!SwcUsing3doArchive() && SwcReadPalette(resourceFork, 250, colors) != 0) ||
         SdlCreateSwcTextFont(renderer, &labelFont, 10) != 0 ||
         SdlCreateSwcTextFont(renderer, &textFont, 9) != 0 ||
         SwcLoadNavArt(renderer, &cmf, colors, 2, 0, &frame) != 0 ||

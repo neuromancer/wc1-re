@@ -3,6 +3,7 @@
  * projection, cinematic cameras and object definitions live at this boundary. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 #include "swc_objects.h"
 
 #include <stdio.h>
@@ -347,6 +348,24 @@ SDL_Texture *SdlCreateSwcTexture(SDL_Renderer *renderer,
         SDL_SetError("Empty SWC flight image");
         return NULL;
     }
+    if (frame.encoding == SWC_FRAME_ARGB) {
+        row = SDL_malloc((size_t)frame.width * frame.height * 4);
+        if (row == NULL) {
+            SDL_OutOfMemory();
+            return NULL;
+        }
+        if (SwcDecodeArgbFrame(&frame, row, (size_t)frame.width * frame.height) == 0)
+            texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+                SDL_TEXTUREACCESS_STATIC, frame.width, frame.height);
+        if (texture != NULL &&
+            (SDL_UpdateTexture(texture, NULL, row, frame.width * 4) != 0 ||
+             SdlSetSwcPremultipliedBlend(texture) != 0)) {
+            SDL_DestroyTexture(texture);
+            texture = NULL;
+        }
+        SDL_free(row);
+        return texture;
+    }
     pixels = SDL_malloc((size_t)frame.width * frame.height);
     if (pixels == NULL) {
         SDL_OutOfMemory();
@@ -596,7 +615,8 @@ static int SwcInitializeCockpit(int model, const char *resourceFork)
         SDL_snprintf(relative, sizeof(relative), "CMFs/PCShipV%02d.CMF", model);
         if (!SdlResolvePath(relative, path, sizeof(path)) ||
             SwcCMOpen(path, swcCinemaCockpitCmf) != 0 ||
-            SwcReadPalette(resourceFork, 251 + model, swcCinemaColors) != 0)
+            (!SwcUsing3doArchive() &&
+             SwcReadPalette(resourceFork, 251 + model, swcCinemaColors) != 0))
             return -1;
         /* Retail simulator chunks retain the Hornet's PC00 tag. */
         SDL_snprintf(chunkType, sizeof(chunkType), "PC%02d", model == 4 ? 0 : model);
@@ -1954,6 +1974,7 @@ int SdlRunSwcMission(const char *missionPath, int cockpitless, int fullscreen,
     int simulatorActive = 0;
     int simulatorCompleted = 0;
     int retail = 0;
+    int threeDo;
     SDL_RWops *retailFile;
     enum SwcCarrierVisit carrierVisit = SWC_CARRIER_PREFLIGHT;
     SDL_Color colors[256];
@@ -1992,9 +2013,15 @@ int SdlRunSwcMission(const char *missionPath, int cockpitless, int fullscreen,
     SwcInitCharacters();
     nSwcBossmanDeath = 0;
     nCampaignDataSet = 0;
+    /* The 3DO release keeps every chunk in one packet archive. */
+    threeDo = SwcIs3doArchive(missionPath);
+    if (threeDo && SwcOpen3doArchive(missionPath) != 0)
+        goto done;
     if (SdlLoadSwcMissionData(missionPath, 1, 0) != 0)
         goto done;
-    if (SdlResolvePath("CMFs/Office.CMF", path, sizeof(path))) {
+    if (threeDo) {
+        retail = 1;
+    } else if (SdlResolvePath("CMFs/Office.CMF", path, sizeof(path))) {
         retailFile = SDL_RWFromFile(path, "rb");
         if (retailFile != NULL) {
             retail = 1;
@@ -2005,7 +2032,11 @@ int SdlRunSwcMission(const char *missionPath, int cockpitless, int fullscreen,
     if (!SdlResolvePath("CMFs/Spaceflight.CMF", path, sizeof(path)) ||
         SwcCMOpen(path, &spaceCmf) != 0)
         goto done;
-    if (!SdlFindSwcResources(NULL, path, sizeof(path)) ||
+    /* 3DO cels carry their own colours, and there is no resource fork. */
+    if (threeDo) {
+        path[0] = '\0';
+        SwcGet3doUiColors(colors);
+    } else if (!SdlFindSwcResources(NULL, path, sizeof(path)) ||
         SwcReadPalette(path, 251, colors) != 0) {
         SDL_SetError("Cannot read the SWC palette. Keep the application with its "
                      "resource fork (a MacBinary copy also works) or place the raw fork "
@@ -2035,7 +2066,8 @@ int SdlRunSwcMission(const char *missionPath, int cockpitless, int fullscreen,
     swcRasterCanvas = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
         SDL_TEXTUREACCESS_STREAMING, SWC_FRAME_WIDTH, SWC_FRAME_HEIGHT);
     if (swcRasterCanvas == NULL ||
-        SDL_SetTextureBlendMode(swcRasterCanvas, SDL_BLENDMODE_BLEND) != 0)
+        SDL_SetTextureBlendMode(swcRasterCanvas, SDL_BLENDMODE_BLEND) != 0 ||
+        (threeDo && SdlSetSwcPremultipliedBlend(swcRasterCanvas) != 0))
         goto done;
     if (SdlCreateSwcTextFont(renderer, &swcPauseFont, 10) != 0)
         goto done;
@@ -2904,6 +2936,7 @@ done:
     SDL_Quit();
     SwcCMClose(&spaceCmf);
     SwcCMClose(&cockpitCmf);
+    SwcClose3doArchive();
     if (result != 0)
         SDL_SetError("%s", failure);
     return result;

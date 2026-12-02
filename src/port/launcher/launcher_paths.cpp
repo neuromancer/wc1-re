@@ -132,6 +132,16 @@ DirectoryStatus validate_game_directory(std::string_view directoryText)
         status.swcCredits = has_readable_file(*cmfs, "credits.swc");
         return status;
     }
+    // The 3DO release's files: launchme beside gamedat/gamedat, its packet archive.
+    if (!wc1Data && gameData && fs::is_directory(*gameData, error) &&
+        has_readable_file(directory, "launchme") && has_readable_file(*gameData, "gamedat")) {
+        std::ifstream archive(*find_child_case_insensitive(*gameData, "gamedat"), std::ios::binary);
+        std::array<char, 4> tag = {};
+        archive.read(tag.data(), tag.size());
+        if (archive.gcount() == 4 && std::string_view(tag.data(), 4) == "IDIR")
+            return {true, LauncherMessage::Swc3do, true};
+        return {false, LauncherMessage::InvalidSwcArchive, true, "gamedat/gamedat"};
+    }
     if (!gameData || !fs::is_directory(*gameData, error))
         return {false, LauncherMessage::ChooseDataDirectory};
 

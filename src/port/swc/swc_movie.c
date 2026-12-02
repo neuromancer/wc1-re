@@ -2,6 +2,7 @@
  * Sound Manager playback. The recovered LMov codec lives in src/port/swc/movie.c. */
 #include "wc1sdl.h"
 #include "swc.h"
+#include "threedo.h"
 #include "graphics/screenshot.h"
 
 #include <string.h>
@@ -202,6 +203,17 @@ int SdlPlaySwcStartup(SDL_Window *window, SDL_Renderer *renderer,
     int cursorVisible;
     int result = SWC_MOVIE_FINISHED;
 
+    /* The 3DO movies have their own format, not yet played: show only the
+     * splash, which leads to the title as finishing the prologue does. */
+    if (SwcUsing3doArchive()) {
+        if (replayIntro)
+            return SWC_MOVIE_FINISHED;
+        cursorVisible = SDL_ShowCursor(SDL_QUERY);
+        SDL_ShowCursor(SDL_DISABLE);
+        result = SdlShowSwcSplash(window, renderer, resourceFork);
+        SDL_ShowCursor(cursorVisible);
+        return result == SWC_MOVIE_SKIPPED ? SWC_MOVIE_FINISHED : result;
+    }
     /* Preserve the optional-movie contract for minimal flight installations.
      * Check the entire prologue, including its two live dialogue scenes. */
     for (index = replayIntro ? 1 : 0; index < SDL_arraysize(names); index++) {

@@ -51,7 +51,8 @@ int SwcGetFramePtr(const SwcBuffer *set, uint32_t index, SwcFrame *frame)
         if (paddedSize > set->size - offset)
             return SDL_SetError("Truncated SWC frame payload/padding");
         if (frame->width > INT16_MAX || frame->height > INT16_MAX ||
-            (frame->encoding != 1 && frame->encoding != 2))
+            (frame->encoding != 1 && frame->encoding != 2 &&
+             frame->encoding != SWC_FRAME_ARGB))
             return SDL_SetError("Unsupported SWC frame format");
         frame->pixels = set->data + offset;
         frame->size = payloadSize;
@@ -75,5 +76,21 @@ int SwcDecodeFrame(const SwcFrame *frame, uint8_t *pixels, size_t capacity)
         return SDL_SetError("Invalid SWC raw frame length or encoding");
     if (pixelCount != 0)
         memcpy(pixels, frame->pixels, pixelCount);
+    return 0;
+}
+
+int SwcDecodeArgbFrame(const SwcFrame *frame, uint32_t *pixels, size_t capacity)
+{
+    const uint8_t *source = frame->pixels;
+    size_t pixelCount = (size_t)frame->width * frame->height;
+    size_t index;
+
+    if (frame->encoding != SWC_FRAME_ARGB || frame->size != pixelCount * 4)
+        return SDL_SetError("Invalid SWC ARGB frame");
+    if (capacity < pixelCount)
+        return SDL_SetError("SWC frame destination is too small");
+    for (index = 0; index < pixelCount; index++, source += 4)
+        pixels[index] = (uint32_t)source[0] << 24 | (uint32_t)source[1] << 16 |
+                        (uint32_t)source[2] << 8 | source[3];
     return 0;
 }

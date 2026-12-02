@@ -2,6 +2,7 @@
  * GameFlow), on WC1's pilot and campaign state. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 #include "swc_map.h"
 
 #include <string.h>
@@ -205,18 +206,25 @@ static SwcRoomArt *SwcGetRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
 
     if (carrier->drawResult != 0)
         return NULL;
-    if (pack->cmf.data == NULL) {
+    if (pack->cmf.data == NULL && pack->cmf.chunks == NULL) {
         SDL_snprintf(name, sizeof(name), "CMFs/%s", files[packId]);
         if (!SdlResolvePath(name, path, sizeof(path))) {
             SDL_SetError("Cannot resolve SWC carrier asset %s", name);
             goto fail;
         }
-        if (SwcCMOpen(path, &pack->cmf) != 0 ||
-            SwcReadPalette(carrier->resourceFork, palettes[packId], pack->colors) != 0)
+        if (SwcCMOpen(path, &pack->cmf) != 0)
             goto fail;
-        if (packId < SWC_INTRO_BEFORE_ATTACK &&
-            SwcReadPalette(carrier->resourceFork, palettes[packId] + 10, pack->dimColors) != 0)
+        /* The 3DO cels carry their colours. Its room dimming is not read
+         * yet: half brightness. */
+        if (SwcUsing3doArchive()) {
+            SwcGet3doUiColors(pack->colors);
+            for (entry = 0; entry < 256; entry++)
+                pack->dimColors[entry] = (SDL_Color){128, 128, 128, 255};
+        } else if (SwcReadPalette(carrier->resourceFork, palettes[packId], pack->colors) != 0 ||
+            (packId < SWC_INTRO_BEFORE_ATTACK &&
+             SwcReadPalette(carrier->resourceFork, palettes[packId] + 10, pack->dimColors) != 0)) {
             goto fail;
+        }
     }
     for (entry = 0; entry < pack->count; entry++) {
         art = &pack->art[entry];
@@ -584,13 +592,21 @@ int SdlShowSwcSplash(SDL_Window *window, SDL_Renderer *renderer, const char *res
     carrier.focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
     SdlPauseSwcSound(1);
     SdlClearSwcPcm();
-    if (SwcReadSplash(resourceFork, &pixels, colors) != 0)
-        goto done;
-    surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels.data, SWC_FRAME_WIDTH,
-        SWC_FRAME_HEIGHT, 8, SWC_FRAME_WIDTH, SDL_PIXELFORMAT_INDEX8);
-    if (surface == NULL || SDL_SetPaletteColors(surface->format->palette, colors, 0, 256) != 0)
-        goto done;
-    texture = SDL_CreateTextureFromSurface(renderer, surface);
+    /* The 3DO release's splash is the cel gamedat's splash.cel. */
+    if (SwcUsing3doArchive()) {
+        if (SwcRead3doPacket("splash.cel", 0, &pixels) != 0)
+            goto done;
+        texture = SdlCreateSwcTexture(renderer, &pixels, 0, NULL);
+    } else {
+        if (SwcReadSplash(resourceFork, &pixels, colors) != 0)
+            goto done;
+        surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels.data, SWC_FRAME_WIDTH,
+            SWC_FRAME_HEIGHT, 8, SWC_FRAME_WIDTH, SDL_PIXELFORMAT_INDEX8);
+        if (surface == NULL ||
+            SDL_SetPaletteColors(surface->format->palette, colors, 0, 256) != 0)
+            goto done;
+        texture = SDL_CreateTextureFromSurface(renderer, surface);
+    }
     if (texture == NULL)
         goto done;
     SdlPlaySwcMusic("INTRO.MooV", 50);
@@ -693,7 +709,8 @@ int SdlPlaySwcIntroSpeech(SDL_Window *window, SDL_Renderer *renderer,
     }
     for (line = afterAttack ? 10 : 3; line < (afterAttack ? 12 : 10); line++) {
         SdlPauseSwcSound(1);
-        SDL_snprintf(relative, sizeof(relative), "AIFF/intro.%02d", line);
+        SDL_snprintf(relative, sizeof(relative), "%s/intro.%02d",
+                     SwcUsing3doArchive() ? "vocals" : "AIFF", line);
         if (!SdlResolvePath(relative, path, sizeof(path))) {
             SDL_SetError("Cannot resolve SWC intro speech %s", relative);
             goto done;
@@ -1095,8 +1112,14 @@ static int SwcStartSpeech(SwcCarrier *carrier, int section, int line,
         variant = stCampaignState.currentPilot->rank;
     else if (strstr(text, "$A") != NULL)
         variant = nCurrentConversationMedalIndex;
-    SDL_snprintf(relative, sizeof(relative), "AIFF/camp.%d/%02d/%02d%02d%02d%02d.AIF",
-                 stCampaignState.campaignIndex, mission, mission, section, line, variant);
+    /* The 3DO's vocals folder has the same names, without the Mac's
+     * subfolder for each group. */
+    if (SwcUsing3doArchive())
+        SDL_snprintf(relative, sizeof(relative), "vocals/camp.%d/%02d%02d%02d%02d.AIF",
+                     stCampaignState.campaignIndex, mission, section, line, variant);
+    else
+        SDL_snprintf(relative, sizeof(relative), "AIFF/camp.%d/%02d/%02d%02d%02d%02d.AIF",
+                     stCampaignState.campaignIndex, mission, mission, section, line, variant);
     if (!SdlResolvePath(relative, path, sizeof(path)))
         return SDL_SetError("Cannot resolve SWC speech %s", relative);
     file = SDL_RWFromFile(path, "rb");
@@ -1105,8 +1128,13 @@ static int SwcStartSpeech(SwcCarrier *carrier, int section, int line,
         return 0; /* Optional speech: subtitles retain a readable duration. */
     }
     SDL_RWclose(file);
-    if (SwcReadSpeech(path, &pcm, &rate) != 0)
-        return -1;
+    /* A damaged recording, as a few on the 3DO disc are, leaves the line to
+     * its subtitle. */
+    if (SwcReadSpeech(path, &pcm, &rate) != 0) {
+        fprintf(stderr, "Skipping SWC speech: %s\n", SDL_GetError());
+        SDL_ClearError();
+        return 0;
+    }
     if (SwcReadSpeechMarks(path, rate, &carrier->marks, &carrier->markCount) != 0) {
         SDL_free(pcm.data);
         return -1;
@@ -1808,9 +1836,12 @@ int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
         /* HandleMidGame 0x010351ee: clut 135, Helvetica 14, color 4,
          * centered at baseline 120 for 120 Mac ticks before the movies. */
         result = SWC_MOVIE_ERROR;
-        if (!SdlFindSwcResources(NULL, path, sizeof(path)) ||
-            SwcReadPalette(path, 135, colors) != 0 ||
-            SdlCreateSwcTextFont(renderer, &carrier.roomFont, 14) != 0)
+        if (SwcUsing3doArchive())
+            SwcGet3doUiColors(colors);
+        else if (!SdlFindSwcResources(NULL, path, sizeof(path)) ||
+                 SwcReadPalette(path, 135, colors) != 0)
+            goto done;
+        if (SdlCreateSwcTextFont(renderer, &carrier.roomFont, 14) != 0)
             goto done;
         carrier.window = window;
         carrier.focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
@@ -1993,7 +2024,8 @@ int SdlShowSwcEnding(SDL_Window *window, SDL_Renderer *renderer,
         goto done;
     if (ending == SWC_ENDING_STRANDED) {
         SdlPlaySwcMusic("LASTRITE.MooV", 20);
-        if (!SdlResolvePath("AIFF/Stranded.aif", path, sizeof(path))) {
+        if (!SdlResolvePath(SwcUsing3doArchive() ? "vocals/stranded" : "AIFF/Stranded.aif",
+                            path, sizeof(path))) {
             SDL_SetError("SWC stranded speech path is too long");
             goto done;
         }

@@ -31,8 +31,10 @@ int SwcReadSpeech(const char *path, SwcBuffer *pcm, int *rate)
     uint16_t bits;
     size_t cursor;
     size_t end;
+    size_t soundChunk = 0;
     size_t soundOffset = 0;
     size_t soundSize = 0;
+    uint32_t soundChunkSize = 0;
     int haveFormat = 0;
     int result = -1;
 
@@ -51,9 +53,10 @@ int SwcReadSpeech(const char *path, SwcBuffer *pcm, int *rate)
         goto done;
     SDL_RWseek(reader, 4, RW_SEEK_SET);
     formSize = SDL_ReadBE32(reader);
-    if (formSize < 4 || formSize > file.size - 8)
+    if (formSize < 4)
         goto invalid;
-    end = (size_t)formSize + 8;
+    /* The 3DO's vocals size FORM as if their samples were 16-bit. */
+    end = SDL_min((size_t)formSize + 8, file.size);
     for (cursor = 12; cursor < end; cursor += size + (size & 1)) {
         if (end - cursor < 8)
             goto invalid;
@@ -62,12 +65,13 @@ int SwcReadSpeech(const char *path, SwcBuffer *pcm, int *rate)
         cursor += 8;
         if ((uint64_t)size + (size & 1) > end - cursor) {
             /* The demo's files undercount FORM by four bytes: allow exactly that
-             * when the last SSND chunk ends at the end of the file. */
-            if (file.size - end != 4 ||
-                memcmp(file.data + cursor - 8, "SSND", 4) != 0 ||
-                (uint64_t)size + (size & 1) != file.size - cursor)
+             * when the last SSND chunk ends at the end of the file. The 3DO's
+             * vocals end without the last chunk's pad byte. */
+            if (file.size - end == 4 && memcmp(file.data + cursor - 8, "SSND", 4) == 0 &&
+                (uint64_t)size + (size & 1) == file.size - cursor)
+                end = file.size;
+            else if (size != end - cursor)
                 goto invalid;
-            end = file.size;
         }
         if (memcmp(file.data + cursor - 8, "COMM", 4) == 0) {
             if (haveFormat || size != 18)
@@ -82,16 +86,29 @@ int SwcReadSpeech(const char *path, SwcBuffer *pcm, int *rate)
             }
             haveFormat = 1;
         } else if (memcmp(file.data + cursor - 8, "SSND", 4) == 0) {
-            if (soundOffset != 0 || size < 8)
+            if (soundChunk != 0 || size < 4)
                 goto invalid;
-            offset = SDL_ReadBE32(reader);
-            if (offset > size - 8)
-                goto invalid;
-            soundOffset = cursor + 8 + offset;
-            soundSize = size - 8 - offset;
+            soundChunk = cursor;
+            soundChunkSize = size;
         }
     }
-    if (!haveFormat || soundOffset == 0 || samples == 0 || samples > soundSize / (bits / 8))
+    if (!haveFormat || soundChunk == 0)
+        goto invalid;
+    offset = (uint32_t)file.data[soundChunk] << 24 | (uint32_t)file.data[soundChunk + 1] << 16 |
+             (uint32_t)file.data[soundChunk + 2] << 8 | file.data[soundChunk + 3];
+    /* The 3DO's vocals declare 16 bits but hold a signed byte a sample,
+     * straight after the offset word. */
+    if (bits == 16 && offset == 0 && soundChunkSize == samples + 4) {
+        bits = 8;
+        soundOffset = soundChunk + 4;
+        soundSize = samples;
+    } else {
+        if (soundChunkSize < 8 || offset > soundChunkSize - 8)
+            goto invalid;
+        soundOffset = soundChunk + 8 + offset;
+        soundSize = soundChunkSize - 8 - offset;
+    }
+    if (samples == 0 || samples > soundSize / (bits / 8))
         goto invalid;
     pcm->size = (size_t)samples * 2;
     pcm->data = SDL_malloc(pcm->size);
@@ -163,7 +180,8 @@ int SwcReadSpeechMarks(const char *path, int rate, SwcSpeechMark **marks, size_t
         SDL_RWseek(reader, (Sint64)cursor + 4, RW_SEEK_SET);
         size = SDL_ReadBE32(reader);
         cursor += 8;
-        if ((uint64_t)size + (size & 1) > file.size - cursor)
+        /* The 3DO's vocals end without the last chunk's pad byte. */
+        if (size > file.size - cursor)
             goto invalid;
         if (memcmp(file.data + cursor - 8, "MARK", 4) != 0)
             continue;

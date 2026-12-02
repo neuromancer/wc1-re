@@ -3,6 +3,7 @@
  * also mixes QuickTime music and the current movie/carrier PCM stream. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 
 #include <stdio.h>
 
@@ -115,6 +116,9 @@ int SdlInitSwcSound(const char *resourceFork)
     int result = -1;
 
     SdlFreeSwcSound();
+    /* The 3DO soundbank's effects are not read yet. */
+    if (SwcUsing3doArchive())
+        goto audio;
     if (!SdlResolvePath("CMFs/Sounds.CMF", path, sizeof(path)) ||
         SwcCMOpen(path, &cmf) != 0)
         goto done;
@@ -147,6 +151,7 @@ int SdlInitSwcSound(const char *resourceFork)
         SDL_SetError("SWC afterburner sample is shorter than its loop");
         goto done;
     }
+audio:
     result = 0;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
         goto unavailable;

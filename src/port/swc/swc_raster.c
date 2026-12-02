@@ -44,6 +44,17 @@ int SdlLoadSwcRasterImage(const SwcBuffer *set, uint32_t index, SwcRasterImage *
     image->height = frame.height;
     if (frame.width == 0 || frame.height == 0)
         return 0;
+    if (frame.encoding == SWC_FRAME_ARGB) {
+        image->argb = SDL_malloc((size_t)frame.width * frame.height * 4);
+        if (image->argb == NULL)
+            return SDL_OutOfMemory();
+        if (SwcDecodeArgbFrame(&frame, image->argb, (size_t)frame.width * frame.height) != 0) {
+            SDL_free(image->argb);
+            image->argb = NULL;
+            return -1;
+        }
+        return 0;
+    }
     image->pixels = SDL_malloc((size_t)frame.width * frame.height);
     if (image->pixels == NULL)
         return SDL_OutOfMemory();
@@ -59,7 +70,21 @@ void SdlFreeSwcRasterImage(SwcRasterImage *image)
 {
     SDL_DestroyTexture(image->texture);
     SDL_free(image->pixels);
+    SDL_free(image->argb);
     SDL_zero(*image);
+}
+
+/* Renderers without custom blend modes, such as SDL's software renderer,
+ * blend by alpha instead and lose only the light the cels add. */
+int SdlSetSwcPremultipliedBlend(SDL_Texture *texture)
+{
+    SDL_BlendMode premultiplied = SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+
+    if (SDL_SetTextureBlendMode(texture, premultiplied) == 0)
+        return 0;
+    return SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
 }
 
 static int SwcDrawEnhancedPolygon(SDL_Renderer *renderer, SwcRasterImage *image,
@@ -83,6 +108,10 @@ static int SwcDrawEnhancedPolygon(SDL_Renderer *renderer, SwcRasterImage *image,
         for (y = 0; y < image->height; y++) {
             row = (uint32_t *)((uint8_t *)surface->pixels + y * surface->pitch);
             for (x = 0; x < image->width; x++) {
+                if (image->argb != NULL) {
+                    row[x] = image->argb[(size_t)y * image->width + x];
+                    continue;
+                }
                 ink = image->pixels[(size_t)y * image->width + x];
                 color = colors[ink];
                 row[x] = ink == 0 ? 0 : UINT32_C(0xff000000) |
@@ -95,7 +124,8 @@ static int SwcDrawEnhancedPolygon(SDL_Renderer *renderer, SwcRasterImage *image,
         SDL_FreeSurface(surface);
         if (image->texture == NULL)
             return -1;
-        if (SDL_SetTextureBlendMode(image->texture, SDL_BLENDMODE_BLEND) != 0 ||
+        if ((image->argb != NULL ? SdlSetSwcPremultipliedBlend(image->texture) :
+             SDL_SetTextureBlendMode(image->texture, SDL_BLENDMODE_BLEND)) != 0 ||
             SDL_SetTextureScaleMode(image->texture, SDL_ScaleModeNearest) != 0) {
             SDL_DestroyTexture(image->texture);
             image->texture = NULL;
@@ -221,9 +251,14 @@ static void SwcRasterSpan(uint32_t *pixels, const SwcRasterImage *image,
         /* Tiny or clipped polygons can extrapolate outside the source.
          * Never reproduce the original renderer's out-of-buffer reads. */
         if (column >= 0 && column < image->width && row >= 0 && row < image->height) {
-            ink = image->pixels[(size_t)row * image->width + column];
-            if (ink != 0)
-                pixels[x] = palette[ink];
+            if (image->argb != NULL) {
+                if (image->argb[(size_t)row * image->width + column] != 0)
+                    pixels[x] = image->argb[(size_t)row * image->width + column];
+            } else {
+                ink = image->pixels[(size_t)row * image->width + column];
+                if (ink != 0)
+                    pixels[x] = palette[ink];
+            }
         }
         u += du;
         v += dv;
@@ -249,7 +284,7 @@ int SdlDrawSwcPolygon(SDL_Renderer *renderer, SDL_Texture *canvas,
     int y;
     SDL_Rect region;
 
-    if (image->pixels == NULL)
+    if (image->pixels == NULL && image->argb == NULL)
         return 0;
     if (SdlUsingGlRenderer())
         return SwcDrawEnhancedPolygon(renderer, image, colors, corners);

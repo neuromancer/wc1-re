@@ -2,6 +2,7 @@
  * state. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 
 #include <string.h>
 
@@ -703,6 +704,9 @@ int SdlInitSwcCockpit(SDL_Renderer *renderer, const SwcCmf *cockpit,
         counts[SWC_MISSILE_LIGHT] = 1;
         counts[SWC_PILOT_HAND] = model == 5 ? 24 : 16;
     }
+    /* Only the Mac Hornet's missile light has a second, unused frame. */
+    if (SwcUsing3doArchive())
+        counts[SWC_MISSILE_LIGHT] = 1;
     swcCockpitRenderer = renderer;
     swcCockpitCanvas = canvas;
     swcCockpitCmf = cockpit;
@@ -715,8 +719,9 @@ int SdlInitSwcCockpit(SDL_Renderer *renderer, const SwcCmf *cockpit,
                                chunks[index], counts[index], &swcCockpitShapes[index]) != 0)
             goto done;
     }
-    /* CODE_03 init_vdus +0x0914: shared VDUS/1 and /2, four static frames. */
-    for (index = 0; index < SDL_arraysize(swcDeadVduShapes); index++) {
+    /* CODE_03 init_vdus +0x0914: shared VDUS/1 and /2, four static frames.
+       The 3DO release has no VDUS packets. */
+    for (index = 0; !SwcUsing3doArchive() && index < SDL_arraysize(swcDeadVduShapes); index++) {
         if (SwcLoadCockpitShape(space, "VDUS", (uint32_t)index + 1, 4,
                                &swcDeadVduShapes[index]) != 0)
             goto done;
@@ -1366,17 +1371,20 @@ int SdlDrawSwcCockpit(void)
        mode zero or a component malfunction replaces the live instruments.
        Navigation, damage and info pages are empty in the original demo. */
     if (!anCockpitDamageState[1]) {
-        if (get_mode(0) == 0 || swcVduDead[0])
-            SwcDrawVduShape(0, &swcDeadVduShapes[0], swcVduStaticFrame[0]);
-        else if (get_mode(0) == 1)
+        if (get_mode(0) == 0 || swcVduDead[0]) {
+            if (swcDeadVduShapes[0].count != 0)
+                SwcDrawVduShape(0, &swcDeadVduShapes[0], swcVduStaticFrame[0]);
+        } else if (get_mode(0) == 1) {
             SwcDrawPlayerStatus();
+        }
     }
     if (!anCockpitDamageState[2]) {
-        if (get_mode(1) == 0 || swcVduDead[1])
-            SwcDrawVduShape(1, &swcDeadVduShapes[1], swcVduStaticFrame[1]);
-        else if (get_mode(1) == 3)
+        if (get_mode(1) == 0 || swcVduDead[1]) {
+            if (swcDeadVduShapes[1].count != 0)
+                SwcDrawVduShape(1, &swcDeadVduShapes[1], swcVduStaticFrame[1]);
+        } else if (get_mode(1) == 3) {
             SwcDrawTargetStatus();
-        else if (get_mode(1) == 6 && nCommPortraitIndex >= 0 && nCommPortraitIndex < 14) {
+        } else if (get_mode(1) == 6 && nCommPortraitIndex >= 0 && nCommPortraitIndex < 14) {
             SwcCockpitShape *portrait = &swcCommShapes[nCommPortraitIndex];
 
             swcCockpitDrawResult = SwcLoadCockpitShape(swcCockpitCmf, "WGMN",

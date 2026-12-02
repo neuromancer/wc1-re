@@ -1,6 +1,7 @@
 /* SDL host adaptation of CODE_09's CMF manager. Its host API intentionally
  * differs from the original entry points. */
 #include "swc.h"
+#include "threedo.h"
 
 #include <string.h>
 
@@ -24,6 +25,9 @@ int SwcCMOpen(const char *path, SwcCmf *cmf)
     SwcChunkInfo *chunk;
 
     memset(cmf, 0, sizeof(*cmf));
+    /* The 3DO release keeps every CMF's chunks in its packet archive. */
+    if (SwcUsing3doArchive())
+        return SwcOpen3doPackets(cmf);
     /* Some disc extractions wrap even single-fork files in MacBinary. */
     if (SwcLoadDataFork(path, &file) != 0)
         return -1;
@@ -140,6 +144,8 @@ int SwcCMGetChunk(const SwcCmf *cmf, const char type[4], uint32_t id,
         info = &cmf->chunks[index];
         if (info->id != id || memcmp(info->type, type, 4) != 0)
             continue;
+        if (cmf->packets)
+            return SwcGet3doChunk(info, chunk);
         source = cmf->data + info->offset;
         chunk->size = info->size;
         if ((info->flags & SWC_CMF_COMPRESSED) != 0) {

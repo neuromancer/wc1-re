@@ -43,6 +43,7 @@ typedef struct SwcCmf {
     size_t size;
     SwcChunkInfo *chunks;
     size_t chunkCount;
+    int packets; /* The chunks are the 3DO release's packets (threedo.h). */
 } SwcCmf;
 
 /* Standard Sound Manager header, decoded to unsigned 8-bit mono samples. */
@@ -50,6 +51,10 @@ typedef struct SwcSound {
     SwcBuffer samples;
     uint32_t rate; /* 16.16 samples per second. */
 } SwcSound;
+
+/* Mac frames are encoding 1 (raw) or 2 (RLE) palette indices. 3DO cels
+ * become premultiplied ARGB, four bytes a pixel in A, R, G, B order. */
+#define SWC_FRAME_ARGB 3
 
 typedef struct SwcFrame {
     int16_t x;
@@ -105,6 +110,7 @@ int SwcDecompressRLE(const uint8_t *source, size_t sourceSize,
 int SwcGetFrameCount(const SwcBuffer *set, uint32_t *count);
 int SwcGetFramePtr(const SwcBuffer *set, uint32_t index, SwcFrame *frame);
 int SwcDecodeFrame(const SwcFrame *frame, uint8_t *pixels, size_t capacity);
+int SwcDecodeArgbFrame(const SwcFrame *frame, uint32_t *pixels, size_t capacity);
 int SwcReadPalette(const char *resourceFork, int16_t id, SDL_Color colors[256]);
 /* Original startup PICT/129: one indexed 320x240 PackBits rectangle. */
 int SwcReadSplash(const char *resourceFork, SwcBuffer *pixels, SDL_Color colors[256]);
@@ -281,11 +287,14 @@ int SdlDrawSwcRoomSubtitle(SDL_Renderer *renderer, const SwcTextFont *font,
 /* SDL presentation of the Mac demo's cockpit resources. */
 typedef struct SwcRasterImage {
     uint8_t *pixels;
+    uint32_t *argb; /* Premultiplied ARGB of a 3DO cel, in place of pixels. */
     int width;
     int height;
     SDL_Texture *texture; /* Optional OpenGL sprite cache, owned with pixels. */
 } SwcRasterImage;
 SDL_Renderer *SdlCreateSwcRenderer(SDL_Window *window);
+/* 3DO cels add light and blend through premultiplied alpha. */
+int SdlSetSwcPremultipliedBlend(SDL_Texture *texture);
 int SdlLoadSwcRasterImage(const SwcBuffer *set, uint32_t index, SwcRasterImage *image);
 void SdlFreeSwcRasterImage(SwcRasterImage *image);
 /* Polygon corners are Q8 screen coordinates; the complete frame supplies UV. */

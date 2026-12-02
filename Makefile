@@ -633,6 +633,7 @@ MODERN_BASE_HOST_SRCS = \
 	src/port/audio/speech.c \
 	src/port/swc/swc_mission.c \
 	src/port/swc/cmf.c \
+	src/port/swc/threedo.c \
 	src/port/platform/registry.c \
 	src/port/platform/thread.c \
 	src/port/platform/timer.c \
@@ -753,7 +754,8 @@ MODERN_DEPFILES = \
 SWC_TARGET = $(MODERN_OUT_DIR)/swc-demo$(MODERN_EXE_SUFFIX)
 SWC_DATA_DIR ?= data/swc-demo/SuperWing DEMO
 SWC_ARGS ?=
-SWC_SRCS = src/port/swc/cmf.c src/port/swc/shape.c src/port/swc/rsrc.c
+SWC_SRCS = src/port/swc/cmf.c src/port/swc/threedo.c src/port/swc/shape.c \
+	src/port/swc/rsrc.c
 SWC_OBJS = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(SWC_SRCS))
 SWC_HOST_OBJ = $(MODERN_OUT_DIR)/obj/port/swc/swc_demo.o
 MODERN_DEPFILES += $(SWC_OBJS:.o=.d) $(SWC_HOST_OBJ:.o=.d)

@@ -18,7 +18,8 @@ export enum LauncherMessage {
     invalid-swc-archive, missing-swc-resources, choose-data-directory,
     missing-module, unreadable-module, missing-game-file, needs-streams,
     missing-stream-file, picker-failed, picker-init-failed,
-    cannot-resolve-directory, cannot-open-directory, dos, kilrathi-saga, mac-demo, mac-retail, fm-towns
+    cannot-resolve-directory, cannot-open-directory, dos, kilrathi-saga, mac-demo, mac-retail, fm-towns,
+    swc-3do
 }
 
 // One window holds the launcher: its settings and the controls in tabs above
@@ -125,6 +126,7 @@ export component LauncherWindow inherits Window {
         if edition == LauncherMessage.fm-towns { return "FM Towns"; }
         if edition == LauncherMessage.mac-demo { return @tr("SWC Mac demo"); }
         if edition == LauncherMessage.mac-retail { return @tr("SWC Mac"); }
+        if edition == LauncherMessage.swc-3do { return @tr("SWC 3DO"); }
         return edition == LauncherMessage.dos ? "DOS" : "Kilrathi Saga";
     }
 
