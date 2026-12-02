@@ -5,8 +5,8 @@ Commander: The Kilrathi Saga* (1996). The rebuilt `WC1.EXE` matches the
 original byte for byte.
 
 It also provides a native port for Windows, Linux, and macOS that plays the
-Kilrathi Saga and FM Towns versions, the original DOS release (in part), and
-Super Wing Commander for the Mac and its demo.
+Kilrathi Saga, DOS and FM Towns versions, and Super Wing Commander for the Mac,
+its demo and the 3DO.
 
 No original game data or Sega CD voice recordings are included.
 
@@ -22,11 +22,12 @@ GitHub Sponsors](https://github.com/sponsors/neuromancer).
 - *Wing Commander I: 35th Anniversary Edition*, from GOG and Steam: both its
   Kilrathi Saga and DOS versions
 - *Wing Commander* for DOS (1990), with Secret Missions 1 and 2 and the German
-  fan translation, in part: some DOS-only data and behaviour may not work yet
+  fan translation
 - *Wing Commander* for the FM Towns
 - Secret Missions 1.5, the fans' port of *Super Wing Commander*'s Covert
   Missions
 - *Super Wing Commander* for the Mac, and its demo
+- *Super Wing Commander* for the 3DO
 - The Sega CD voice recordings, for voiced dialogue and radio messages
 
 ## Screenshots
@@ -84,8 +85,9 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
   `TOWNS.CUE`.
 - **Sega CD voices:** put the recordings in `Data/Voice` beside `GAMEDAT`.
 - **Super Wing Commander:** copy the Mac CD's files to a folder, keeping their
-  resource forks (MacBinary copies also work), and select it. For the demo,
-  unzip the
+  resource forks (MacBinary copies also work), and select it. For the 3DO
+  version, copy the disc's files to a folder, keeping their paths (`launchme`,
+  `gamedat`, `movies`, `vocals`), and select it. For the demo, unzip the
   [Mac demo](https://archive.org/details/super-wing-commander-demo-1.0.2-mac)
   and select its `SuperWing DEMO` folder.
 - **Autosave:** the game saves to slot 8 when a campaign starts or loads and
@@ -110,7 +112,8 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
   last brought you (`C`, X on a gamepad).
 - Optional extras: an enhanced renderer that draws ships at full resolution and
   the HUD's text at double resolution, in Trov's double-resolution cockpit font
-  for English, German, Spanish and French; Smooth spaceflight; EGA colours; the
+  for English, German, Spanish and French; Super Wing Commander's flight text
+  at the screen's resolution; Smooth spaceflight; EGA colours; the
   restored startup intro; a cockpitless view; fairer asteroid fields, as in
   AllTinker's [WCAT](https://alltinker.itch.io/wcat); and a cheat mode.
 
@@ -158,7 +161,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--music=` and `--sound=` with `default`, `adlib` or `mt32` | Music and sound effects |
 | `--mt32-roms=DIR`, `--mt32-model=ID`, `--mt32-check` | MT-32 ROM folder and set, and a report of what the folder holds |
 | `--flight-fps=N` | Spaceflight frame rate, 8 to 32 |
-| `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, double-resolution HUD text, Smooth spaceflight |
+| `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, hi-res HUD text, Smooth spaceflight |
 | `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck`, `steam-controller` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 | `--gyro-aiming` | A controller's gyroscope turns the ship |
