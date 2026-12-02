@@ -1,5 +1,6 @@
 /* SDL replacement for QuickDraw text, shared by the SWC cockpit and rooms. */
 #include "swc.h"
+#include "threedo.h"
 #include "wc1sdl.h"
 #include "swc_hud_font.h"
 
@@ -256,13 +257,91 @@ done:
     return result;
 }
 
+/* The 3DO fonts: a header (bytes a glyph row at 0x0c, height at 0x10, bits a
+ * pixel at 0x14, last character at 0x18), 128 advances at 0x1c, then 128
+ * glyph cells of 4-bit coverage from 0x9c. The baseline is the row below the
+ * capitals. */
+static uint32_t SwcFontWord(const SwcBuffer *file, size_t offset)
+{
+    return (uint32_t)file->data[offset] << 24 | (uint32_t)file->data[offset + 1] << 16 |
+           (uint32_t)file->data[offset + 2] << 8 | file->data[offset + 3];
+}
+
+static int SwcLoad3doFont(SDL_Renderer *renderer, SwcTextFont *font, const char *name)
+{
+    SwcBuffer file = {0};
+    SDL_Surface *surface = NULL;
+    uint32_t *row;
+    char relative[64];
+    char path[PATH_MAX];
+    size_t glyph;
+    uint32_t rowBytes;
+    uint32_t height;
+    int cell;
+    int character;
+    int x;
+    int y;
+    int coverage;
+    int result = -1;
+
+    SDL_snprintf(relative, sizeof(relative), "gamedat/fonts/font.%s", name);
+    if (!SdlResolvePath(relative, path, sizeof(path)) ||
+        (file.data = SDL_LoadFile(path, &file.size)) == NULL)
+        return -1;
+    if (file.size < 0x9c) {
+        SDL_SetError("Invalid 3DO font %s", path);
+        goto done;
+    }
+    rowBytes = SwcFontWord(&file, 0x0c);
+    height = SwcFontWord(&file, 0x10);
+    if (rowBytes == 0 || rowBytes > 16 || height == 0 || height > 32 ||
+        SwcFontWord(&file, 0x14) != 4 || file.size < 0x9c + 128 * (size_t)rowBytes * height) {
+        SDL_SetError("Invalid 3DO font %s", path);
+        goto done;
+    }
+    cell = (int)rowBytes * 2;
+    surface = SDL_CreateRGBSurfaceWithFormat(0, 16 * cell, 6 * (int)height, 32,
+                                             SDL_PIXELFORMAT_ARGB8888);
+    if (surface == NULL)
+        goto done;
+    SDL_FillRect(surface, NULL, 0);
+    for (character = 0; character < 95; character++) {
+        glyph = 0x9c + (size_t)(character + 32) * rowBytes * height;
+        for (y = 0; y < (int)height; y++) {
+            row = (uint32_t *)((uint8_t *)surface->pixels +
+                (character / 16 * (int)height + y) * surface->pitch) + character % 16 * cell;
+            for (x = 0; x < cell; x++) {
+                coverage = file.data[glyph + y * rowBytes + x / 2] >> (x % 2 == 0 ? 4 : 0) & 15;
+                row[x] = (uint32_t)(coverage * 17) << 24 | 0xffffff;
+                if (coverage != 0 && character >= 'A' - 32 && character <= 'Z' - 32)
+                    font->baseline = SDL_max(font->baseline, y + 1);
+            }
+        }
+        font->glyphs[character] = (SDL_Rect){character % 16 * cell,
+            character / 16 * (int)height, cell, (int)height};
+        font->advances[character] = file.data[0x1c + character + 32];
+    }
+    font->texture = SDL_CreateTextureFromSurface(renderer, surface);
+    result = font->texture != NULL ? 0 : -1;
+done:
+    SDL_FreeSurface(surface);
+    SDL_free(file.data);
+    return result;
+}
+
 /* Helvetica, size 9 for cockpit readouts and 14 for subtitles: a local font
- * resource, macOS's Helvetica or the bundled bitmap. */
+ * resource, macOS's Helvetica or the bundled bitmap. The 3DO release has
+ * its own fonts: small in the cockpit, big for subtitles, medium otherwise. */
 int SdlCreateSwcTextFont(SDL_Renderer *renderer, SwcTextFont *font, int size)
 {
     int character;
 
     SDL_zero(*font);
+    if (SwcUsing3doArchive()) {
+        if (SwcLoad3doFont(renderer, font, size <= 9 ? "small" : size >= 14 ? "big" : "medium") != 0)
+            return -1;
+        goto ready;
+    }
     if (SwcLoadClassicFont(renderer, font, size) == 0)
         goto ready;
 #ifdef __APPLE__

@@ -7,6 +7,53 @@
 
 #include <string.h>
 
+/* A movie by its Mac name: Movies/NAME.dcMov, or on the 3DO movies/NAME.MOV
+ * or movies/NAME, under the 3DO's own name where it differs. The 3DO has no
+ * Lion logo. */
+int SdlResolveSwcMovie(const char *name, char *path, unsigned long capacity)
+{
+    static const char *const renamed[][2] = {
+        {"INTRO00", "TITLE"}, {"INTRO01", "FX"}, {"INTRO02", "FADE"},
+        {"INTRO03", "PASSBY"}, {"INTRO04", "ESTAB"}, {"INTRO05", "SPLIT"},
+        {"INTRO06", "STRAFE"}, {"INTRO07", "SPLAT"}, {"INTRO08", "TURRET"},
+        {"INTRO09", "RAPATACK"}, {"INTRO10", "LOGO"}, {"SINODRATH", "NODRATH"},
+        {"SKK", "KK"}, {"SIDEBGS", "BGS"}, {"SIDEFIN", "FIN"}, {"SIDEXP", "EXP"},
+        {"MIDFLY", "MFLY"}, {"SPIN", "VSPIN"}, {"WMIDFLY2", "MFLY2"},
+        {"MID31", "MESASTIL"}, {"MID41", "SILO"}, {"MLIFT", "LIFTOFF"},
+        {"MYFINAL", "FINAL"}, {"WARP", "WRP"}, {"WARPCLAW", "CLAWRPIN"},
+        {"LASTCAMP", "CMP"}, {"LFLEET", "FLEETWRP"}, {"FUNSERV0", "FUNTRACK"},
+        {"LANDING1", "CLAW"}, {"CHKW", "SHKW"}, {"DREAM", "DREM"},
+        {"DUCALL", "CALL"}, {"FNWG", "2NWG"}, {"GWAVE", "WAVE"}
+    };
+    char relative[64];
+    SDL_RWops *file;
+    size_t index;
+    int form;
+
+    if (SwcUsing3doArchive()) {
+        for (index = 0; index < SDL_arraysize(renamed); index++) {
+            if (SDL_strcasecmp(name, renamed[index][0]) == 0) {
+                name = renamed[index][1];
+                break;
+            }
+        }
+    }
+    for (form = 0; form < (SwcUsing3doArchive() ? 2 : 1); form++) {
+        if (!SwcUsing3doArchive())
+            SDL_snprintf(relative, sizeof(relative), "Movies/%s.dcMov", name);
+        else
+            SDL_snprintf(relative, sizeof(relative), form == 0 ? "movies/%s.MOV" : "movies/%s",
+                         name);
+        if (SdlResolvePath(relative, path, capacity) &&
+            (file = SDL_RWFromFile(path, "rb")) != NULL) {
+            SDL_RWclose(file);
+            return 1;
+        }
+    }
+    SDL_SetError("Cannot read the movie %s", name);
+    return 0;
+}
+
 int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
                            const char *path, int dimOnFinish)
 {
@@ -39,20 +86,26 @@ int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
         goto done;
     if (SwcMovieNextFrame(&movie) != 1)
         goto done;
-    indexed = SDL_CreateRGBSurfaceWithFormatFrom(movie.pixels, movie.width,
-                  movie.height, 8, movie.width, SDL_PIXELFORMAT_INDEX8);
-    rgba = SDL_CreateRGBSurfaceWithFormat(0, movie.width, movie.height, 32,
-                                         SDL_PIXELFORMAT_ARGB8888);
     texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                 SDL_TEXTUREACCESS_STREAMING, movie.width, movie.height);
-    if (indexed == NULL || rgba == NULL || texture == NULL)
+    if (texture == NULL)
         goto done;
-    if (SDL_SetPaletteColors(indexed->format->palette, movie.colors, 0, 256) != 0)
-        goto done;
-    duration = (Uint64)movie.frameCount * frequency / movie.framesPerSecond;
+    /* 3DO movies decode to ARGB; the Mac's are indexed. */
+    if (movie.argb == NULL) {
+        indexed = SDL_CreateRGBSurfaceWithFormatFrom(movie.pixels, movie.width,
+                      movie.height, 8, movie.width, SDL_PIXELFORMAT_INDEX8);
+        rgba = SDL_CreateRGBSurfaceWithFormat(0, movie.width, movie.height, 32,
+                                             SDL_PIXELFORMAT_ARGB8888);
+        if (indexed == NULL || rgba == NULL ||
+            SDL_SetPaletteColors(indexed->format->palette, movie.colors, 0, 256) != 0)
+            goto done;
+    }
+    duration = (Uint64)movie.frameCount * movie.frameDuration * frequency /
+        movie.framesPerSecond;
     if (movie.audio.size != 0) {
-        audioDuration = (Uint64)movie.audio.size * frequency / movie.sampleRate;
-        if (SdlQueueSwcPcm(&movie.audio, movie.sampleRate, AUDIO_U8, 1.0f) != 0)
+        audioDuration = (Uint64)movie.audio.size / SDL_AUDIO_BITSIZE(movie.audioFormat) * 8 *
+            frequency / movie.sampleRate;
+        if (SdlQueueSwcPcm(&movie.audio, movie.sampleRate, movie.audioFormat, 1.0f) != 0)
             goto done;
         /* The mixer cursor excludes its current hardware buffer. */
         if (swcAudioDevice != 0)
@@ -121,7 +174,7 @@ int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
             playing = focused;
             SdlPauseSwcSound(!playing);
         }
-        targetFrame = elapsed * movie.framesPerSecond / frequency + 1;
+        targetFrame = elapsed * movie.framesPerSecond / (movie.frameDuration * frequency) + 1;
         while (frame < movie.frameCount && frame < targetFrame) {
             if (SwcMovieNextFrame(&movie) != 1)
                 goto done;
@@ -129,8 +182,10 @@ int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
             changed = 1;
         }
         if (changed) {
-            if (SDL_BlitSurface(indexed, NULL, rgba, NULL) != 0 ||
-                SDL_UpdateTexture(texture, NULL, rgba->pixels, rgba->pitch) != 0)
+            if (movie.argb != NULL ? SDL_UpdateTexture(texture, NULL, movie.argb,
+                    movie.width * 4) != 0 :
+                (SDL_BlitSurface(indexed, NULL, rgba, NULL) != 0 ||
+                 SDL_UpdateTexture(texture, NULL, rgba->pixels, rgba->pitch) != 0))
                 goto done;
             redraw = 1;
             changed = 0;
@@ -155,7 +210,17 @@ int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
 done:
     /* Halve the palette after a movie group (CODE_15 movie_dim_screen) or
      * a skip, which keeps entries 0 and 255 (CODE_12 MovieDisplay). */
-    if ((result == SWC_MOVIE_FINISHED && dimOnFinish) || result == SWC_MOVIE_SKIPPED) {
+    if (movie.argb != NULL &&
+        ((result == SWC_MOVIE_FINISHED && dimOnFinish) || result == SWC_MOVIE_SKIPPED)) {
+        for (index = 0; index < movie.width * movie.height; index++)
+            movie.argb[index] = (movie.argb[index] & UINT32_C(0xff000000)) |
+                (movie.argb[index] >> 1 & UINT32_C(0x7f7f7f));
+        if (SDL_UpdateTexture(texture, NULL, movie.argb, movie.width * 4) != 0 ||
+            SDL_RenderCopy(renderer, texture, NULL, NULL) != 0)
+            result = SWC_MOVIE_ERROR;
+        else
+            SdlPresentSwcFrame(renderer);
+    } else if ((result == SWC_MOVIE_FINISHED && dimOnFinish) || result == SWC_MOVIE_SKIPPED) {
         for (index = result == SWC_MOVIE_SKIPPED ? 1 : 0;
              index < (result == SWC_MOVIE_SKIPPED ? 255 : 256); index++) {
             movie.colors[index].r >>= 1;
@@ -172,8 +237,7 @@ done:
     }
     SDL_strlcpy(failure, SDL_GetError(), sizeof(failure));
     if (movie.damagedFrames != 0)
-        fprintf(stderr, "SWC movie %s: %u damaged frame(s) shown as decoded\n",
-                path, movie.damagedFrames);
+        fprintf(stderr, "SWC movie %s: %u damaged frame(s)\n", path, movie.damagedFrames);
     SdlClearSwcPcm();
     SDL_DestroyTexture(texture);
     SDL_FreeSurface(rgba);
@@ -203,33 +267,21 @@ int SdlPlaySwcStartup(SDL_Window *window, SDL_Renderer *renderer,
     int cursorVisible;
     int result = SWC_MOVIE_FINISHED;
 
-    /* The 3DO movies have their own format, not yet played: show only the
-     * splash, which leads to the title as finishing the prologue does. */
-    if (SwcUsing3doArchive()) {
-        if (replayIntro)
-            return SWC_MOVIE_FINISHED;
-        cursorVisible = SDL_ShowCursor(SDL_QUERY);
-        SDL_ShowCursor(SDL_DISABLE);
-        result = SdlShowSwcSplash(window, renderer, resourceFork);
-        SDL_ShowCursor(cursorVisible);
-        return result == SWC_MOVIE_SKIPPED ? SWC_MOVIE_FINISHED : result;
-    }
     /* Preserve the optional-movie contract for minimal flight installations.
      * Check the entire prologue, including its two live dialogue scenes. */
-    for (index = replayIntro ? 1 : 0; index < SDL_arraysize(names); index++) {
-        SDL_snprintf(relative, sizeof(relative), "Movies/%s.dcMov", names[index]);
-        if (!SdlResolvePath(relative, paths[index], sizeof(paths[index])))
-            return SDL_SetError("SWC movie path is too long: %s", relative);
-        reader = SDL_RWFromFile(paths[index], "rb");
-        if (reader == NULL)
+    for (index = replayIntro || SwcUsing3doArchive() ? 1 : 0;
+         index < SDL_arraysize(names); index++) {
+        SDL_strlcpy(relative, names[index], sizeof(relative));
+        if (!SdlResolveSwcMovie(names[index], paths[index], sizeof(paths[index])))
             goto unavailable;
-        SDL_RWclose(reader);
     }
-    for (line = 1; line <= 11; line++) {
+    /* The 3DO's packets stand in for the IntroFilm CMFs. */
+    for (line = SwcUsing3doArchive() ? 3 : 1; line <= 11; line++) {
         if (line <= 2)
             SDL_snprintf(relative, sizeof(relative), "CMFs/IntroFilm%d.CMF", line);
         else
-            SDL_snprintf(relative, sizeof(relative), "AIFF/intro.%02d", line);
+            SDL_snprintf(relative, sizeof(relative), "%s/intro.%02d",
+                         SwcUsing3doArchive() ? "vocals" : "AIFF", line);
         if (!SdlResolvePath(relative, path, sizeof(path)))
             return SDL_SetError("SWC intro path is too long: %s", relative);
         reader = SDL_RWFromFile(path, "rb");
@@ -247,7 +299,8 @@ int SdlPlaySwcStartup(SDL_Window *window, SDL_Renderer *renderer,
         goto done;
     /* CODE_09 squadron replays IntroFilm after Title_Sequence returns 3.
      * SetupSWStuff's splash and Lion run only once, before squadron. */
-    for (index = replayIntro ? 1 : 0; index < SDL_arraysize(names); index++) {
+    for (index = replayIntro || SwcUsing3doArchive() ? 1 : 0;
+         index < SDL_arraysize(names); index++) {
         SdlPauseSwcSound(1);
         if (index == 1)
             SdlPlaySwcMusic("SUPRWNG1.MooV", 50);
@@ -316,8 +369,6 @@ static int SdlPlaySwcMovieSequence(SDL_Window *window, SDL_Renderer *renderer,
     char paths[SDL_arraysize(launchNames)][PATH_MAX];
     char finalLanding[16];
     char clip[32];
-    char relative[64];
-    SDL_RWops *reader;
     size_t index;
     size_t available;
     int cursorVisible;
@@ -372,17 +423,11 @@ static int SdlPlaySwcMovieSequence(SDL_Window *window, SDL_Renderer *renderer,
         /* Retail CODE_03 scramble +0x46f8 / landing +0x455a format the
          * cockpit model, rather than always selecting the demo's Hornet. */
         SDL_snprintf(clip, sizeof(clip), names[index], ship);
-        SDL_snprintf(relative, sizeof(relative), "Movies/%s.dcMov", clip);
-        if (!SdlResolvePath(relative, paths[available], sizeof(paths[available])))
-            return SDL_SetError("SWC movie path is too long: %s", relative);
-        reader = SDL_RWFromFile(paths[available], "rb");
-        if (reader == NULL) {
-            fprintf(stderr, "Skipping SWC %s clip: cannot read %s (%s)\n",
-                    title, relative, SDL_GetError());
+        if (!SdlResolveSwcMovie(clip, paths[available], sizeof(paths[available]))) {
+            fprintf(stderr, "Skipping SWC %s clip: %s\n", title, SDL_GetError());
             SDL_ClearError();
             continue;
         }
-        SDL_RWclose(reader);
         available++;
     }
     if (available == 0)

@@ -8,6 +8,7 @@ __declspec(dllimport) int __stdcall MoveFileExW(const wchar_t *, const wchar_t *
 #endif
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 
 static SaveGameDiskRecord swcSaves[8];
 static Uint32 swcSaveOrder[8];
@@ -89,7 +90,9 @@ int SdlLoadSwcSaves(const char *missionPath, int retail)
     directory = SDL_GetPrefPath("Origin Systems", "WC Kilrathi Saga");
     if (directory == NULL)
         return -1;
+    /* The demo, the Mac game and the 3DO game keep their own slots. */
     result = SDL_snprintf(swcSavePath, sizeof(swcSavePath), "%s%s", directory,
+        SwcUsing3doArchive() ? "swc-3do-saves.dat" :
         retail ? "swc-saves.dat" : "swc-demo-saves.dat");
     SDL_free(directory);
     if (result >= (int)sizeof(swcSavePath))

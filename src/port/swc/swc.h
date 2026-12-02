@@ -46,10 +46,15 @@ typedef struct SwcCmf {
     int packets; /* The chunks are the 3DO release's packets (threedo.h). */
 } SwcCmf;
 
-/* Standard Sound Manager header, decoded to unsigned 8-bit mono samples. */
+/* Standard Sound Manager header, decoded to unsigned 8-bit mono samples, or
+ * a 3DO AIFF's signed 16-bit ones in host order. */
 typedef struct SwcSound {
     SwcBuffer samples;
     uint32_t rate; /* 16.16 samples per second. */
+    int bits;
+    uint32_t loopStart; /* A sustain loop's first sample and its end. */
+    uint32_t loopEnd;
+    int baseNote; /* The MIDI note a 3DO instrument plays at its own rate. */
 } SwcSound;
 
 /* Mac frames are encoding 1 (raw) or 2 (RLE) palette indices. 3DO cels
@@ -83,9 +88,12 @@ typedef struct SwcMovie {
     uint32_t frameCount;
     uint32_t framesPerSecond;
     uint32_t damagedFrames;
+    uint32_t frameDuration; /* In 1/framesPerSecond seconds. */
     int sampleRate;
+    SDL_AudioFormat audioFormat;
     uint16_t width;
     uint16_t height;
+    uint32_t *argb; /* A 3DO movie's frame, in place of pixels and colors. */
 } SwcMovie;
 
 enum SwcMovieResult {
@@ -211,6 +219,8 @@ void SwcMovieClose(SwcMovie *movie);
 /* Advances the retained indexed image: 1 = frame (damaged ones count in
  * damagedFrames and keep what they drew), 0 = end. */
 int SwcMovieNextFrame(SwcMovie *movie);
+/* Finds a movie by its Mac name, such as OPEN0; 0 when missing. */
+int SdlResolveSwcMovie(const char *name, char *path, unsigned long capacity);
 int SdlPlaySwcMovie(SDL_Window *window, SDL_Renderer *renderer,
                        const char *path, int dimOnFinish);
 /* Splash, logo and prologue before the title menu; replayIntro omits splash/logo. */
@@ -221,7 +231,8 @@ int SdlPlaySwcIntroSpeech(SDL_Window *window, SDL_Renderer *renderer,
                            const char *resourceFork, int afterAttack);
 /* New-campaign opening before the carrier; returns a SwcMovieResult. */
 int SdlPlaySwcOpening(SDL_Window *window, SDL_Renderer *renderer);
-/* Retail HandleMidGame / next_campaign_movie; sequence -1 enters a campaign. */
+/* Retail HandleMidGame / next_campaign_movie; sequence -1 enters a campaign
+ * and 64 is the victory montage. */
 int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
                                   int sequence, int outcome, int campaign);
 /* Ship-specific launch/landing sequences; returns a SwcMovieResult. */

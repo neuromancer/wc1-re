@@ -3,6 +3,7 @@
  * TinySoundFont supplies a portable substitute for the Mac synthesizer. */
 #include "wc1.h"
 #include "swc.h"
+#include "threedo.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -42,6 +43,7 @@ static tsf *swcSynth;
 static SwcMusicTrack *swcMusicTrack;
 /* Main thread only: the scene's track and level, kept while music is off. */
 static SwcMusicTrack *swcMusicRequest;
+static const char *swc3doMusicRequest;
 static int swcMusicLevel;
 static size_t swcMusicEvent;
 static uint64_t swcMusicFrame;
@@ -55,6 +57,8 @@ void SdlFreeSwcMusic(void)
 
     swcMusicTrack = NULL;
     swcMusicRequest = NULL;
+    swc3doMusicRequest = NULL;
+    SwcFree3doMusic();
     if (swcSynth != NULL)
         tsf_close(swcSynth);
     swcSynth = NULL;
@@ -86,6 +90,12 @@ int SdlInitSwcMusic(void)
 
     if (swcAudioDevice == 0)
         return 0;
+    /* The 3DO release plays its own sequences on its own instruments. */
+    if (SwcUsing3doArchive()) {
+        if (SwcInit3doMusic() != 0)
+            goto unavailable;
+        return 0;
+    }
     if (override != NULL && override[0] != '\0') {
         if (SDL_strlcpy(path, override, sizeof(path)) >= sizeof(path))
             return SDL_SetError("SWC SoundFont path is too long");
@@ -177,6 +187,8 @@ void SdlStopSwcMusic(void)
         SDL_LockAudioDevice(swcAudioDevice);
     swcMusicTrack = NULL;
     swcMusicRequest = NULL;
+    swc3doMusicRequest = NULL;
+    SwcStop3doMusic();
     if (swcAudioDevice != 0)
         SDL_UnlockAudioDevice(swcAudioDevice);
 }
@@ -187,8 +199,24 @@ void SdlPlaySwcMusic(const char *name, int volume)
 {
     SwcMusicTrack *track = NULL;
     size_t index;
+    float gain;
 
-    if (swcSynth == NULL || swcAudioDevice == 0)
+    if (swcAudioDevice == 0)
+        return;
+    /* Leave headroom for the four effects and foreground speech/movie.
+     * DoAdjustVolumes +0x5464 scales the scene level by DATA/0 +0xa7f6. */
+    gain = 0.25f * SDL_clamp(volume, 0, 50) / 50.0f *
+        SDL_clamp(nMusicVolumeSetting, 0, 20) / 20.0f * swcOptions.musicVolume / 100.0f;
+    if (SwcUsing3doArchive()) {
+        SDL_LockAudioDevice(swcAudioDevice);
+        swc3doMusicRequest = name;
+        swcMusicLevel = volume;
+        if (!swcOptions.music || SwcPlay3doMusic(name, gain) != 0)
+            SwcStop3doMusic();
+        SDL_UnlockAudioDevice(swcAudioDevice);
+        return;
+    }
+    if (swcSynth == NULL)
         return;
     for (index = 0; index < SDL_arraysize(swcMusicTracks); index++) {
         if (strcmp(name, swcMusicTracks[index].name) == 0) {
@@ -207,11 +235,7 @@ void SdlPlaySwcMusic(const char *name, int volume)
     SDL_LockAudioDevice(swcAudioDevice);
     swcMusicRequest = track;
     swcMusicLevel = volume;
-    /* Leave headroom for the four effects and foreground speech/movie.
-     * DoAdjustVolumes +0x5464 scales the scene level by DATA/0 +0xa7f6. */
-    tsf_set_volume(swcSynth, 0.25f * SDL_clamp(volume, 0, 50) / 50.0f *
-                   SDL_clamp(nMusicVolumeSetting, 0, 20) / 20.0f *
-                   swcOptions.musicVolume / 100.0f);
+    tsf_set_volume(swcSynth, gain);
     /* gametrack +0x1190 and spacetrack +0x0d42 play nothing while music is off. */
     if (!swcOptions.music) {
         swcMusicTrack = NULL;
@@ -228,7 +252,9 @@ void SdlPlaySwcMusic(const char *name, int volume)
  * changes keep the playing position. */
 void SdlRefreshSwcMusic(void)
 {
-    if (swcMusicRequest != NULL)
+    if (swc3doMusicRequest != NULL)
+        SdlPlaySwcMusic(swc3doMusicRequest, swcMusicLevel);
+    else if (swcMusicRequest != NULL)
         SdlPlaySwcMusic(swcMusicRequest->name, swcMusicLevel);
 }
 
@@ -242,6 +268,7 @@ void SdlMixSwcMusic(float *samples, int frames)
     uint64_t end;
     int count;
 
+    SwcMix3doMusic(samples, frames);
     if (swcMusicTrack == NULL)
         return;
     music = &swcMusicTrack->music;
@@ -296,7 +323,7 @@ void SdlUpdateSwcFlightMusic(void)
         SdlPlaySwcMusic("ARCADETH.MooV", 25);
         return;
     }
-    if (swcSynth == NULL || nCurrentNavigationPoint < 0 ||
+    if ((swcSynth == NULL && !SwcUsing3doArchive()) || nCurrentNavigationPoint < 0 ||
         nCurrentNavigationPoint >= ACTIVE_MISSION_NAV_POINT_COUNT)
         return;
     if (swcMusicNav == -1) {

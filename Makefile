@@ -650,6 +650,7 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/swc/swc_nav.c \
 	src/port/swc/swc_sound.c \
 	src/port/swc/swc_music.c \
+	src/port/swc/threedo_music.c \
 	src/port/swc/swc_text.c \
 	src/port/swc/swc_rooms.c \
 	src/port/swc/swc_options.c \

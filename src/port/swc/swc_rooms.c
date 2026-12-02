@@ -179,6 +179,23 @@ static const char *const swcBunkLabels[] = {
     "BUNK 5", "BUNK 6", "BUNK 7", "BUNK 8"
 };
 
+/* The demo lacks the simulator; the retail and 3DO releases have it. */
+static int SwcHasSimulator(void)
+{
+    char path[PATH_MAX];
+    SDL_RWops *file;
+
+    if (SwcUsing3doArchive())
+        return 1;
+    if (!SdlResolvePath("CMFs/Simulator.CMF", path, sizeof(path)) ||
+        (file = SDL_RWFromFile(path, "rb")) == NULL) {
+        SDL_ClearError();
+        return 0;
+    }
+    SDL_RWclose(file);
+    return 1;
+}
+
 static SwcRoomArt *SwcGetRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
                                  const char type[4], uint32_t id)
 {
@@ -214,12 +231,12 @@ static SwcRoomArt *SwcGetRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
         }
         if (SwcCMOpen(path, &pack->cmf) != 0)
             goto fail;
-        /* The 3DO cels carry their colours. Its room dimming is not read
-         * yet: half brightness. */
+        /* The 3DO cels carry their colours, and the 3DO has no dim
+         * palettes: its rooms fade through black. */
         if (SwcUsing3doArchive()) {
             SwcGet3doUiColors(pack->colors);
             for (entry = 0; entry < 256; entry++)
-                pack->dimColors[entry] = (SDL_Color){128, 128, 128, 255};
+                pack->dimColors[entry] = (SDL_Color){0, 0, 0, 255};
         } else if (SwcReadPalette(carrier->resourceFork, palettes[packId], pack->colors) != 0 ||
             (packId < SWC_INTRO_BEFORE_ATTACK &&
              SwcReadPalette(carrier->resourceFork, palettes[packId] + 10, pack->dimColors) != 0)) {
@@ -266,8 +283,11 @@ fail:
     return NULL;
 }
 
-static void SwcDrawRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
-                            const char type[4], uint32_t id, int frame, int x, int y)
+/* Draws a frame at a brightness out of 255, as the 3DO's PIXC multiplier
+ * does. */
+static void SwcDrawShadedRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
+                                 const char type[4], uint32_t id, int frame, int x, int y,
+                                 Uint8 brightness)
 {
     SwcRoomArt *art;
     SDL_Rect destination;
@@ -295,8 +315,19 @@ static void SwcDrawRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
     destination.x += x;
     destination.y += y;
     carrier->picturePalette = packId;
-    carrier->drawResult = SDL_RenderCopy(carrier->renderer, art->textures[frame],
-                                         NULL, &destination);
+    carrier->drawResult = SDL_SetTextureColorMod(art->textures[frame], brightness,
+                                                 brightness, brightness);
+    if (carrier->drawResult == 0)
+        carrier->drawResult = SDL_RenderCopy(carrier->renderer, art->textures[frame],
+                                             NULL, &destination);
+    if (brightness != 255)
+        SDL_SetTextureColorMod(art->textures[frame], 255, 255, 255);
+}
+
+static void SwcDrawRoomArt(SwcCarrier *carrier, enum SwcRoomPackId packId,
+                            const char type[4], uint32_t id, int frame, int x, int y)
+{
+    SwcDrawShadedRoomArt(carrier, packId, type, id, frame, x, y, 255);
 }
 
 /* DATA/0 +0x2ede: first PLNT/1 frame of a shard's four-frame spin, shared
@@ -1768,7 +1799,7 @@ static void SwcDrawMedalCase(SwcCarrier *carrier)
 }
 
 /* CODE_03 HandleMidGame and next_campaign_movie: the warp to the next
- * system, or the series' failure. */
+ * system, the series' failure, or sequence 64's victory over the Kilrathi. */
 int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
                                   int sequence, int outcome, int campaign)
 {
@@ -1782,6 +1813,8 @@ int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
     };
     const char *warps[] = {"WARP", NULL, NULL};
     static const char *const fleet[] = {"LASTCAMP", "LFLEET", NULL};
+    const char *victory[18];
+    char dreams[8][12];
     const char *const *names;
     const char *music;
     SwcCarrier carrier = {0};
@@ -1791,17 +1824,38 @@ int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
     Uint32 now;
     Uint32 elapsed = 0;
     char warp[24];
-    char relative[64];
     char path[PATH_MAX];
     char failure[256];
     int index;
     int cursor;
+    int wingman;
     int result = SWC_MOVIE_FINISHED;
 
-    if (sequence == 64 || sequence == 65 || (sequence == 3 && outcome))
+    if (sequence == 65 || (sequence == 3 && outcome))
         return result;
     music = "FLYBY.MooV";
     switch (sequence) {
+    case 64:
+        /* A dream of each wingman lost in the war. */
+        index = 0;
+        victory[index++] = "BLUE";
+        victory[index++] = "CHKW";
+        victory[index++] = "DREAM";
+        for (wingman = 0; wingman < 8; wingman++) {
+            if (stCampaignState.personalityDeathMission[wingman] != 0) {
+                SDL_snprintf(dreams[wingman], sizeof(dreams[wingman]), "DREM.%02d", wingman);
+                victory[index++] = dreams[wingman];
+            }
+        }
+        victory[index++] = "DUCALL";
+        victory[index++] = "FNWG";
+        victory[index++] = "GWAVE";
+        victory[index++] = "HOME";
+        victory[index++] = "LASTCAMP";
+        victory[index] = NULL;
+        names = victory;
+        music = "SHCKWAVE.MooV";
+        break;
     case -1:
         warps[1] = "WARPCLAW";
         names = campaign == 1 ? fleet : warps;
@@ -1870,15 +1924,20 @@ int SdlPlaySwcCampaignTransition(SDL_Window *window, SDL_Renderer *renderer,
     }
     SdlPlaySwcMusic(music, 30);
     for (index = 0; names[index] != NULL; index++) {
-        /* The losing base sequence changes music twice within the montage. */
+        /* The losing base sequence and the victory change music twice. */
         if (sequence == 1 && outcome && index == 2)
             SdlPlaySwcMusic("FLYBY.MooV", 30);
         if (sequence == 1 && outcome && index == 5)
             SdlPlaySwcMusic("ATTACK.MooV", 30);
-        SDL_snprintf(relative, sizeof(relative), "Movies/%s.dcMov", names[index]);
-        if (!SdlResolvePath(relative, path, sizeof(path))) {
-            result = SDL_SetError("Cannot resolve SWC campaign movie %s", relative);
-            break;
+        if (sequence == 64 && SDL_strcmp(names[index], "DREAM") == 0)
+            SdlPlaySwcMusic("DREAM.MooV", 30);
+        if (sequence == 64 && SDL_strcmp(names[index], "DUCALL") == 0)
+            SdlPlaySwcMusic("VICTORY.MooV", 30);
+        if (!SdlResolveSwcMovie(names[index], path, sizeof(path))) {
+            fprintf(stderr, "Skipping SWC campaign clip: %s\n", SDL_GetError());
+            SDL_ClearError();
+            result = SWC_MOVIE_FINISHED;
+            continue;
         }
         result = SdlPlaySwcMovie(window, renderer, path, names[index + 1] == NULL);
         if (result != SWC_MOVIE_FINISHED)
@@ -2140,7 +2199,8 @@ done:
 
 /* Retail CODE_03 credits 0x01034cbe: 18 lines, # followed by a heading,
  * 20-pixel baselines plus 40 before headings, repeating after the last line.
- * Read the user's data fork; the credits text is not part of the port. */
+ * Read the user's data fork, or the 3DO's gamedat/credits, whose sections
+ * end with #n; the credits text is not part of the port. */
 int SdlShowSwcCredits(SDL_Window *window, SDL_Renderer *renderer,
                         const char *resourceFork)
 {
@@ -2172,12 +2232,27 @@ int SdlShowSwcCredits(SDL_Window *window, SDL_Renderer *renderer,
     carrier.window = window;
     carrier.renderer = renderer;
     carrier.resourceFork = resourceFork;
-    if (!SdlResolvePath("CMFs/credits.swc", path, sizeof(path)) ||
+    if (!SdlResolvePath(SwcUsing3doArchive() ? "gamedat/credits" : "CMFs/credits.swc",
+                        path, sizeof(path)) ||
         SwcLoadDataFork(path, &credits) != 0)
         goto done;
     if (credits.size == 0 || memchr(credits.data, 0, credits.size) != NULL) {
         SDL_SetError("Invalid SWC credits text");
         goto done;
+    }
+    if (SwcUsing3doArchive()) {
+        /* Mark the first heading as the Mac's text does. */
+        uint8_t *text = SDL_realloc(credits.data, credits.size + 2);
+
+        if (text == NULL) {
+            SDL_OutOfMemory();
+            goto done;
+        }
+        memmove(text + 2, text, credits.size);
+        text[0] = '#';
+        text[1] = '\r';
+        credits.data = text;
+        credits.size += 2;
     }
     if (SwcGetRoomArt(&carrier, SWC_RECROOM, "PLNT", 1) == NULL ||
         SdlCreateSwcTextFont(renderer, &carrier.roomFont, 14) != 0)
@@ -2333,7 +2408,8 @@ static int SwcDisplayGameScores(SwcCarrier *carrier, int recordScore)
     int slot;
 
     if (directory != NULL) {
-        SDL_snprintf(path, sizeof(path), "%sswc-scores.dat", directory);
+        SDL_snprintf(path, sizeof(path), "%s%s", directory,
+                     SwcUsing3doArchive() ? "swc-3do-scores.dat" : "swc-scores.dat");
         SDL_free(directory);
         file = SDL_RWFromFile(path, "rb");
         if (file != NULL) {
@@ -2567,7 +2643,14 @@ static int SwcChooseArcadeMission(SwcCarrier *carrier)
             return SWC_MOVIE_ERROR;
         SwcDrawRoomArt(carrier, SWC_SIMULATOR, "RCRM", 9, 0, 0, 0);
         for (index = 0; index < 4; index++) {
-            if (!details || index == selected)
+            if (details && index != selected)
+                continue;
+            /* The 3DO has no dimmed thirteenth frame: it draws the other
+             * ships at 3/8 brightness. */
+            if (index != selected && SwcUsing3doArchive())
+                SwcDrawShadedRoomArt(carrier, SWC_SIMULATOR, "RCRM", 5 + index, frames[index],
+                    positions[index].x, positions[index].y, 96);
+            else
                 SwcDrawRoomArt(carrier, SWC_SIMULATOR, "RCRM", 5 + index,
                     index == selected ? frames[index] : 12, positions[index].x, positions[index].y);
         }
@@ -2752,8 +2835,6 @@ int SdlRunSwcCarrier(SDL_Window *window, SDL_Renderer *renderer,
     int funeral = visit == SWC_CARRIER_PLAYER_FUNERAL || visit == SWC_CARRIER_WINGMAN_FUNERAL;
     int medalCount = 0;
     char scriptType[5];
-    char simulatorPath[PATH_MAX];
-    SDL_RWops *simulatorFile;
 
     if (simulatorResults)
         visit = SWC_CARRIER_PREFLIGHT;
@@ -3000,21 +3081,16 @@ int SdlRunSwcCarrier(SDL_Window *window, SDL_Renderer *renderer,
                             room = 1;
                         else if (selected == 4)
                             room = 2;
-                        else {
-                            if (SdlResolvePath("CMFs/Simulator.CMF", simulatorPath, sizeof(simulatorPath)) &&
-                                (simulatorFile = SDL_RWFromFile(simulatorPath, "rb")) != NULL) {
-                                SDL_RWclose(simulatorFile);
-                                result = SwcDisplayGameScores(&carrier, 0);
-                                if (result == SWC_MOVIE_FINISHED)
-                                    result = SwcChooseArcadeMission(&carrier);
-                                if (result != SWC_MOVIE_SKIPPED)
-                                    break;
-                                fadeIn = 1;
-                                previous = SDL_GetTicks();
-                            } else {
-                                SDL_ClearError();
-                                notice = "Sorry! The flight simulator is not available in this demo.";
-                            }
+                        else if (SwcHasSimulator()) {
+                            result = SwcDisplayGameScores(&carrier, 0);
+                            if (result == SWC_MOVIE_FINISHED)
+                                result = SwcChooseArcadeMission(&carrier);
+                            if (result != SWC_MOVIE_SKIPPED)
+                                break;
+                            fadeIn = 1;
+                            previous = SDL_GetTicks();
+                        } else {
+                            notice = "Sorry! The flight simulator is not available in this demo.";
                         }
                     } else if (selected == 0) {
                         result = SwcPlayRoomScene(&carrier, 0);

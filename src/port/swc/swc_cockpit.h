@@ -8,6 +8,7 @@ extern "C" {
 
 extern char szObjectiveStatusMessage[28];
 short SdlSwcMessageShowing(void);
+short SdlSwcTransmitting(void);
 void SdlSwcTransmit(short object, short message);
 void SdlSwcVocalizeMessage(int command);
 void SdlSwcCommunicate(int choice);

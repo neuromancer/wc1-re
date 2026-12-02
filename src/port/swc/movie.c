@@ -2,6 +2,7 @@
  * engine; SDL presentation replaces QuickDraw and Sound Manager separately.
  * config/swc-provenance.json records the evidence and limits. */
 #include "swc.h"
+#include "threedo.h"
 
 #include <string.h>
 
@@ -25,6 +26,11 @@ int SwcMovieOpen(const char *path, SwcMovie *movie)
     size_t count;
 
     memset(movie, 0, sizeof(*movie));
+    if (SwcUsing3doArchive()) {
+        if (SwcOpen3doMovie(path, movie) == 0)
+            return 0;
+        goto fail;
+    }
     /* Some disc extractions wrap even single-fork files in MacBinary. */
     if (SwcLoadDataFork(path, &movie->file) != 0)
         return -1;
@@ -44,6 +50,8 @@ int SwcMovieOpen(const char *path, SwcMovie *movie)
     metadataSize = SDL_ReadBE32(reader);
     movie->recordCount = SDL_ReadBE32(reader);
     movie->framesPerSecond = SDL_ReadBE32(reader);
+    movie->frameDuration = 1;
+    movie->audioFormat = AUDIO_U8;
     flags = SDL_ReadBE32(reader);
     movie->height = SDL_ReadBE16(reader);
     movie->width = SDL_ReadBE16(reader);
@@ -153,6 +161,7 @@ fail:
 void SwcMovieClose(SwcMovie *movie)
 {
     SDL_free(movie->pixels);
+    SDL_free(movie->argb);
     SDL_free(movie->records);
     SDL_free(movie->audio.data);
     SDL_free(movie->file.data);
@@ -219,6 +228,8 @@ int SwcMovieNextFrame(SwcMovie *movie)
 {
     const SwcMovieRecord *record;
 
+    if (movie->argb != NULL)
+        return SwcNext3doMovieFrame(movie);
     while (movie->nextRecord < movie->recordCount) {
         record = &movie->records[movie->nextRecord++];
         if (record->flags == 2) {

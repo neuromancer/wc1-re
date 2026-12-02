@@ -6,6 +6,7 @@
 #include "threedo.h"
 
 #include <stdio.h>
+#include <string.h>
 
 typedef struct SwcSoundChannel {
     int sound;
@@ -50,20 +51,24 @@ static void SwcMixSound(void *context, Uint8 *stream, int bytes)
             if (voice->sound == 0 || voice->held)
                 continue;
             sample = &swcSounds[voice->sound];
-            end = (uint64_t)sample->samples.size << 16;
+            end = (uint64_t)(sample->samples.size / (sample->bits / 8)) << 16;
             if (voice->sound == 12) {
-                /* CODE_01 play_looped_sound +0x66be/+0x66c6 overrides
-                   the stored loop with [0x23f8,0x32f5) sample offsets. */
-                end = UINT64_C(0x32f5) << 16;
+                /* The afterburner keeps sounding over its loop. */
+                end = (uint64_t)sample->loopEnd << 16;
                 if (voice->position >= end)
-                    voice->position = (UINT64_C(0x23f8) << 16) +
-                        (voice->position - end) % (UINT64_C(0xefd) << 16);
+                    voice->position = ((uint64_t)sample->loopStart << 16) +
+                        (voice->position - end) %
+                        ((uint64_t)(sample->loopEnd - sample->loopStart) << 16);
             } else if (voice->position >= end) {
                 voice->sound = 0;
                 continue;
             }
-            mixed += (sample->samples.data[voice->position >> 16] - 128) *
-                voice->volume / 32768.0f;
+            if (sample->bits == 16)
+                mixed += ((const int16_t *)sample->samples.data)[voice->position >> 16] *
+                    voice->volume / 8388608.0f;
+            else
+                mixed += (sample->samples.data[voice->position >> 16] - 128) *
+                    voice->volume / 32768.0f;
             voice->position += sample->rate / 48000U;
         }
         position = (size_t)(swcPcmPosition >> 32) * swcPcmSampleBytes;
@@ -104,6 +109,88 @@ void SdlFreeSwcSound(void)
     swcSoundInitialized = 0;
 }
 
+/* The Mac's snd IDs number the 3DO soundbank's effects: fx.0-50 from 1,
+ * then, in the soundbank's order, the bb files from 52, the cockpit files
+ * from 79, the flight files from 90 and the orders from 482. The Mac repeats
+ * a few lines under IDs of their own. */
+static int SwcLoad3doSound(const SwcIdir *bank, const SwcIdirMember *member, int id)
+{
+    if (id <= 0 || id >= (int)SDL_arraysize(swcSounds) || swcSounds[id].samples.data != NULL)
+        return SDL_SetError("Unexpected 3DO sound %s", member->name);
+    return SwcRead3doSound(bank->file.data + member->offset, member->size, &swcSounds[id]);
+}
+
+static int SwcLoad3doSounds(void)
+{
+    static const struct {
+        short id;
+        const char *member;
+    } repeats[] = {
+        {88, "cockpit.08"}, {259, "flight.142"}, {284, "flight.1570"},
+        {286, "flight.1571"}, {287, "flight.1572"}, {288, "flight.1573"},
+        {289, "flight.1574"}, {293, "flight.1610"}, {295, "flight.1611"},
+        {296, "flight.1612"}, {297, "flight.1613"}, {298, "flight.1614"},
+        {303, "flight.177"}
+    };
+    static const struct {
+        const char *prefix;
+        short first;
+    } groups[] = {{"bb.", 52}, {"cockpit.", 79}, {"flight.", 90}, {"orders.", 482}};
+    short next[SDL_arraysize(groups)];
+    const SwcIdirMember *member;
+    SwcIdir bank;
+    char path[4096];
+    size_t index;
+    size_t group;
+    size_t repeat;
+    int id;
+    int result = -1;
+
+    for (group = 0; group < SDL_arraysize(groups); group++)
+        next[group] = groups[group].first;
+    if (!SdlResolvePath("gamedat/soundbank", path, sizeof(path)) ||
+        SwcOpenIdir(path, &bank) != 0)
+        return -1;
+    for (index = 0; index < bank.count; index++) {
+        member = &bank.members[index];
+        id = 0;
+        if (SDL_strncasecmp(member->name, "fx.", 3) == 0)
+            id = SDL_atoi(member->name + 3) + 1;
+        for (group = 0; group < SDL_arraysize(groups) && id == 0; group++) {
+            if (SDL_strncasecmp(member->name, groups[group].prefix,
+                                strlen(groups[group].prefix)) != 0)
+                continue;
+            /* Step over the IDs of repeated lines. */
+            for (repeat = 0; repeat < SDL_arraysize(repeats); repeat++) {
+                if (repeats[repeat].id == next[group]) {
+                    next[group]++;
+                    repeat = (size_t)-1;
+                }
+            }
+            id = next[group]++;
+        }
+        if (id != 0 && SwcLoad3doSound(&bank, member, id) != 0)
+            goto done;
+    }
+    for (repeat = 0; repeat < SDL_arraysize(repeats); repeat++) {
+        member = SwcFindIdirMember(&bank, repeats[repeat].member);
+        if (member == NULL) {
+            SDL_SetError("The 3DO soundbank has no %s", repeats[repeat].member);
+            goto done;
+        }
+        if (SwcLoad3doSound(&bank, member, repeats[repeat].id) != 0)
+            goto done;
+    }
+    if (swcSounds[12].loopEnd <= swcSounds[12].loopStart) {
+        SDL_SetError("The 3DO afterburner effect has no loop");
+        goto done;
+    }
+    result = 0;
+done:
+    SwcCloseIdir(&bank);
+    return result;
+}
+
 /* CODE_01 init_sound +0x6052 and CMGetChunk("snd ",id).
  * Cache the small demo bank before flight so playback never reads from disk. */
 int SdlInitSwcSound(const char *resourceFork)
@@ -116,9 +203,11 @@ int SdlInitSwcSound(const char *resourceFork)
     int result = -1;
 
     SdlFreeSwcSound();
-    /* The 3DO soundbank's effects are not read yet. */
-    if (SwcUsing3doArchive())
+    if (SwcUsing3doArchive()) {
+        if (SwcLoad3doSounds() != 0)
+            goto done;
         goto audio;
+    }
     if (!SdlResolvePath("CMFs/Sounds.CMF", path, sizeof(path)) ||
         SwcCMOpen(path, &cmf) != 0)
         goto done;
@@ -147,10 +236,14 @@ int SdlInitSwcSound(const char *resourceFork)
     } else {
         SDL_ClearError();
     }
+    /* CODE_01 play_looped_sound +0x66be/+0x66c6 loops the afterburner over
+     * [0x23f8,0x32f5) sample offsets. */
     if (swcSounds[12].samples.size < 0x32f5) {
         SDL_SetError("SWC afterburner sample is shorter than its loop");
         goto done;
     }
+    swcSounds[12].loopStart = 0x23f8;
+    swcSounds[12].loopEnd = 0x32f5;
 audio:
     result = 0;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)

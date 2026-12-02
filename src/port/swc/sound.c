@@ -41,6 +41,7 @@ int SwcReadSound(const SwcBuffer *resource, SwcSound *sound)
         goto done;
     }
     sound->samples.size = length;
+    sound->bits = 8;
     memcpy(sound->samples.data, resource->data + header + 22, length);
     result = 0;
     goto done;

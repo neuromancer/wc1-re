@@ -31,7 +31,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fuzzer", type=Path)
     parser.add_argument("data", type=Path,
-                        help="Kilrathi Saga installation (GAMEDAT and STREAMS) or SWC directory (CMFs)")
+                        help="Kilrathi Saga installation (GAMEDAT and STREAMS), or SWC directory (the Mac's "
+                             "CMFs or the 3DO's files)")
     parser.add_argument("--campaign", choices=(*CAMPAIGNS, "all"), default="all",
                         help="sim is the training simulator; SWC's campaign data sets 0-2 are wc1, sm1 and sm2")
     parser.add_argument("--ticks", type=positive, default=600, help="maximum flight ticks per input (1..3600)")
@@ -53,9 +54,13 @@ def main():
     installation = args.data.resolve()
     directories = ({path.name.upper(): path for path in installation.iterdir() if path.is_dir()}
                    if installation.is_dir() else {})
-    swc = "CMFS" in directories
+    files = ({path.name.upper() for path in installation.iterdir() if path.is_file()}
+             if installation.is_dir() else set())
+    # The 3DO's files hold launchme beside a gamedat folder.
+    swc = "CMFS" in directories or ("LAUNCHME" in files and "GAMEDAT" in directories)
     if not swc and not {"GAMEDAT", "STREAMS"} <= directories.keys():
-        parser.error("supply a Kilrathi Saga installation (GAMEDAT and STREAMS) or an SWC directory (CMFs)")
+        parser.error("supply a Kilrathi Saga installation (GAMEDAT and STREAMS), or an SWC directory "
+                     "(the Mac's CMFs or the 3DO's files)")
     env = {name: value for name, value in os.environ.items() if name not in CONTROLLED}
     env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", ASAN_OPTIONS="detect_leaks=0",
                UBSAN_OPTIONS="halt_on_error=0:print_stacktrace=1",

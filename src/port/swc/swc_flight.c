@@ -504,10 +504,12 @@ static int SwcLoadFlightImages(const SwcCmf *cockpit, const SwcCmf *space,
         return -1;
     if (SwcGetFrameCount(&set, &count) != 0)
         goto done;
-    /* Some shape sets carry an extra frame, which retail ignores; accept
+    /* Some shape sets carry an extra frame, which retail ignores, and the
+     * 3DO's spark trail has only the four frames its animation shows; accept
      * those counts and still validate every frame. */
     if (count != expected && !(expected == 37 && count == 38) &&
-        !(type == OBJECT_TYPE_SWC_WRECKAGE_BASE + 1 && count == 15)) {
+        !(type == OBJECT_TYPE_SWC_WRECKAGE_BASE + 1 && count == 15) &&
+        !(type == OBJECT_TYPE_SPARK_TRAIL && count == 4)) {
         SDL_SetError("Unexpected SWC frame count in %s/%u", chunkType, chunk);
         goto done;
     }
@@ -618,8 +620,10 @@ static int SwcInitializeCockpit(int model, const char *resourceFork)
             (!SwcUsing3doArchive() &&
              SwcReadPalette(resourceFork, 251 + model, swcCinemaColors) != 0))
             return -1;
-        /* Retail simulator chunks retain the Hornet's PC00 tag. */
-        SDL_snprintf(chunkType, sizeof(chunkType), "PC%02d", model == 4 ? 0 : model);
+        /* Mac simulator chunks retain the Hornet's PC00 tag; the 3DO's are
+         * pcship.v04's own. */
+        SDL_snprintf(chunkType, sizeof(chunkType), "PC%02d",
+                     model == 4 && !SwcUsing3doArchive() ? 0 : model);
         if (SwcCMGetChunk(swcCinemaCockpitCmf, chunkType, 1, &set) != 0)
             return -1;
         swcCockpitTexture = SdlCreateSwcTexture(swcCinemaRenderer, &set, 0, swcCinemaColors);
@@ -1041,6 +1045,12 @@ static void SwcFlightTick(const Uint8 *heldKeys, Uint32 mouseButtons)
                 nArcadeState = 4;
         }
     }
+    /* CODE_09 check_midgame: once the last mission's Kilrathi base (mission
+       ship 18) is gone, the war ends after any transmission. */
+    if (nArcadeState == 0 && !SdlSwcTransmitting() && nCampaignDataSet == 2 &&
+        stCampaignState.currentSeries == 4 && stCampaignState.currentMission == 3 &&
+        aMissionShips[18].state != 0)
+        nArcadeState = 6;
     /* CODE_13 update_cockpit checks one objective per frame, including
        unselected objectives; flag_reached owns the escort-wait latch. */
     if (cCurrentObjective >= 0 && cCurrentObjective < cMissionObjectiveCountValue &&
@@ -2526,7 +2536,8 @@ begin_flight:
             elapsed -= tickInterval;
             redraw = 1;
         }
-        if ((nArcadeState >= 1 && nArcadeState <= 4) || bCurrentPlayerDestroyed) {
+        if ((nArcadeState >= 1 && nArcadeState <= 4) || nArcadeState == 6 ||
+            bCurrentPlayerDestroyed) {
             SdlStopSwcSounds();
             SdlStopSwcMusic();
             SDL_SetWindowMouseGrab(window, SDL_FALSE);
@@ -2562,6 +2573,22 @@ begin_flight:
                     goto done;
                 carrierVisit = SWC_CARRIER_SIMULATOR_RESULTS;
                 goto carrier_room;
+            }
+            if (nArcadeState == 6) {
+                /* HandleMidGame 64 ends in the credits; GameFlow then returns
+                   to the title. */
+                movieResult = SdlPlaySwcCampaignTransition(window, renderer, 64, 0,
+                                                           nCampaignDataSet);
+                if (movieResult == SWC_MOVIE_ERROR)
+                    goto done;
+                if (movieResult != SWC_MOVIE_QUIT)
+                    movieResult = SdlShowSwcCredits(window, renderer, path);
+                if (movieResult == SWC_MOVIE_ERROR)
+                    goto done;
+                if (movieResult != SWC_MOVIE_QUIT)
+                    goto title_menu;
+                result = 0;
+                goto done;
             }
             if (nArcadeState == 2) {
                 movieResult = SwcRunFlightScene(SWC_FLIGHT_EJECTION, 0);
@@ -2707,7 +2734,7 @@ begin_flight:
                             goto done;
                         bOfficeVisitPending = 0;
                     }
-                    if (movieResult != SWC_MOVIE_QUIT) {
+                    if (movieResult != SWC_MOVIE_QUIT && nPostSeriesSequence != 64) {
                         movieResult = SdlPlaySwcCampaignTransition(window, renderer, nPostSeriesSequence,
                             nPostSeriesSequence == 2 || nPostSeriesSequence == 4 ? nextSeries : seriesFailed,
                             nCampaignDataSet);

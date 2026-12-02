@@ -1,6 +1,6 @@
 /* Super Wing Commander for the flight fuzzer (flight.h): SwcFlightTick driven
  * through the handlers of SdlRunSwcMission's flight loop. runFuzzer.py runs
- * it on an SWC directory, which is only read. */
+ * it on an SWC directory, Mac or 3DO, which is only read. */
 #include <dlfcn.h>
 #include "flight.h"
 #include "swc/swc.h"
@@ -329,16 +329,23 @@ void StartFlightGame(void)
 {
     SDL_Window *window;
     char path[PATH_MAX];
+    int threeDo;
 
-    Require(SdlFindSwcMissionData(fuzzMissionPath, sizeof(fuzzMissionPath)), "SWC CMFs/Data.CMF");
-    /* As SdlRunSwcMission, before its startup movies. */
+    Require(SdlFindSwcMissionData(fuzzMissionPath, sizeof(fuzzMissionPath)), "SWC mission data");
+    /* As SdlRunSwcMission, before its startup movies. The 3DO release keeps
+       every chunk in one packet archive and has no resource fork. */
+    threeDo = SwcIs3doArchive(fuzzMissionPath);
+    Require(!threeDo || SwcOpen3doArchive(fuzzMissionPath) == 0, "SWC 3DO packet archive");
     SwcInitCharacters();
     nCampaignDataSet = 0;
     Require(SdlLoadSwcMissionData(fuzzMissionPath, 1, 0) == 0, "load the first SWC mission");
     Require(SdlResolvePath("CMFs/Spaceflight.CMF", path, sizeof(path)) &&
             SwcCMOpen(path, &fuzzSpaceCmf) == 0, "open Spaceflight.CMF");
-    Require(SdlFindSwcResources(NULL, fuzzResourcePath, sizeof(fuzzResourcePath)) &&
-            SwcReadPalette(fuzzResourcePath, 251, fuzzColors) == 0, "SWC application resources");
+    if (threeDo)
+        SwcGet3doUiColors(fuzzColors);
+    else
+        Require(SdlFindSwcResources(NULL, fuzzResourcePath, sizeof(fuzzResourcePath)) &&
+                SwcReadPalette(fuzzResourcePath, 251, fuzzColors) == 0, "SWC application resources");
     SDL_SetMainReady();
     Require(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_TIMER) == 0, "SDL init");
     window = SDL_CreateWindow("SWC flight fuzzer", 0, 0, 320, 240, SDL_WINDOW_HIDDEN);
@@ -349,7 +356,8 @@ void StartFlightGame(void)
     swcRasterCanvas = SDL_CreateTexture(fuzzRenderer, SDL_PIXELFORMAT_ARGB8888,
         SDL_TEXTUREACCESS_STREAMING, SWC_FRAME_WIDTH, SWC_FRAME_HEIGHT);
     Require(swcRasterCanvas != NULL &&
-            SDL_SetTextureBlendMode(swcRasterCanvas, SDL_BLENDMODE_BLEND) == 0, "raster canvas");
+            SDL_SetTextureBlendMode(swcRasterCanvas, SDL_BLENDMODE_BLEND) == 0 &&
+            (!threeDo || SdlSetSwcPremultipliedBlend(swcRasterCanvas) == 0), "raster canvas");
     Require(SdlCreateSwcTextFont(fuzzRenderer, &swcPauseFont, 10) == 0, "SWC text font");
     swcFlightActive = 1;
     swcCinemaWindow = window;

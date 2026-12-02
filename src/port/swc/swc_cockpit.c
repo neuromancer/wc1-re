@@ -131,6 +131,8 @@ static const SDL_Point swcVduPolygons[6][3][4] = {
 static SwcCockpitShape swcCockpitShapes[SWC_COCKPIT_INSTRUMENT_COUNT];
 static SwcCockpitShape swcTargetShapes[OBJECT_TYPE_COUNT];
 static SwcCockpitShape swcDeadVduShapes[2];
+static SwcRasterImage swc3doVduStatic;
+static uint32_t swc3doVduStaticSeed = 1;
 static SwcCockpitShape swcCommShapes[14];
 static const SwcCmf *swcCockpitCmf;
 static SDL_Renderer *swcCockpitRenderer;
@@ -198,6 +200,12 @@ short SdlSwcMessageShowing(void)
     /* CODE_06 message_showing +0x061e includes cockpit computer speech. */
     return swcCommSound >= 0 ||
         (swcMessageActive && swcCurrentMessage.voice >= 0);
+}
+
+/* CODE_06 real_vid_transmit's busy flag: a wingman's transmission plays. */
+short SdlSwcTransmitting(void)
+{
+    return swcCommSound >= 0;
 }
 
 /* CODE_06 Vocalize_Message +0x045c: player orders are snd/(482+command). */
@@ -640,6 +648,7 @@ void SdlFreeSwcCockpit(void)
         SwcFreeCockpitShape(&swcTargetShapes[shape]);
     for (shape = 0; shape < SDL_arraysize(swcDeadVduShapes); shape++)
         SwcFreeCockpitShape(&swcDeadVduShapes[shape]);
+    SdlFreeSwcRasterImage(&swc3doVduStatic);
     for (shape = 0; shape < SDL_arraysize(swcCommShapes); shape++)
         SwcFreeCockpitShape(&swcCommShapes[shape]);
     SDL_DestroyTexture(swcCockpitFont.texture);
@@ -697,7 +706,8 @@ int SdlInitSwcCockpit(SDL_Renderer *renderer, const SwcCmf *cockpit,
     swcCockpitModel = model;
     stSwcCockpitScanner = swcScannerLayouts[model];
     swcCockpitViewCenter = swcViewCenters[model];
-    SDL_snprintf(chunkType, sizeof(chunkType), "PC%02d", model == 4 ? 0 : model);
+    SDL_snprintf(chunkType, sizeof(chunkType), "PC%02d",
+                 model == 4 && !SwcUsing3doArchive() ? 0 : model);
     if (model != 0 && model != 4) {
         counts[SWC_WEAPON_ENERGY] = model == 5 ? 11 : 10;
         counts[SWC_FUEL] = counts[SWC_THROTTLE] = 15;
@@ -1308,7 +1318,7 @@ static void SwcDrawTargetStatus(void)
 }
 
 /* CODE_01 MacDrawcel2 maps the complete frame into the VDU quadrilateral. */
-static void SwcDrawVduShape(int polygon, SwcCockpitShape *shape, int frame)
+static void SwcDrawVduImage(int polygon, SwcRasterImage *image)
 {
     const SDL_Point *corners = swcVduPolygons[swcCockpitModel][polygon];
     SDL_Point vertices[4];
@@ -1321,7 +1331,48 @@ static void SwcDrawVduShape(int polygon, SwcCockpitShape *shape, int frame)
         vertices[corner].y = (corners[corner].y + swcCockpitDrawOffset.y) * 256;
     }
     swcCockpitDrawResult = SdlDrawSwcPolygon(swcCockpitRenderer, swcCockpitCanvas,
-        &shape->frames[frame].image, swcCockpitColors, vertices);
+        image, swcCockpitColors, vertices);
+}
+
+static void SwcDrawVduShape(int polygon, SwcCockpitShape *shape, int frame)
+{
+    SwcDrawVduImage(polygon, &shape->frames[frame].image);
+}
+
+/* The 3DO's static: a 50x50 cel refilled each frame with four greys, two
+ * pixels at a time, from a 16807 multiplier. Its seed stays apart from the
+ * game's random numbers. */
+static void SwcDraw3doVduStatic(int polygon)
+{
+    uint32_t seed;
+    uint32_t grey;
+    int level;
+    int index;
+
+    if (swcCockpitDrawResult != 0)
+        return;
+    if (swc3doVduStatic.argb == NULL) {
+        swc3doVduStatic.argb = SDL_malloc(50 * 50 * sizeof(*swc3doVduStatic.argb));
+        if (swc3doVduStatic.argb == NULL) {
+            swcCockpitDrawResult = SDL_OutOfMemory();
+            return;
+        }
+        swc3doVduStatic.width = swc3doVduStatic.height = 50;
+    }
+    swc3doVduStaticSeed ^= swc3doVduStaticSeed << 13;
+    swc3doVduStaticSeed ^= swc3doVduStaticSeed >> 17;
+    swc3doVduStaticSeed ^= swc3doVduStaticSeed << 5;
+    seed = swc3doVduStaticSeed;
+    for (index = 0; index < 50 * 50; index += 2) {
+        seed = (seed << 15) * 16807 >> 16;
+        level = (seed | 5) & 0xe;
+        grey = (uint32_t)(level << 3 | level >> 2);
+        swc3doVduStatic.argb[index] = UINT32_C(0xff000000) | grey * UINT32_C(0x010101);
+        swc3doVduStatic.argb[index + 1] = swc3doVduStatic.argb[index];
+    }
+    SDL_DestroyTexture(swc3doVduStatic.texture);
+    swc3doVduStatic.texture = NULL;
+    SwcDrawVduImage(polygon, &swc3doVduStatic);
 }
 
 static void SwcDrawPlayerStatus(void)
@@ -1372,7 +1423,9 @@ int SdlDrawSwcCockpit(void)
        Navigation, damage and info pages are empty in the original demo. */
     if (!anCockpitDamageState[1]) {
         if (get_mode(0) == 0 || swcVduDead[0]) {
-            if (swcDeadVduShapes[0].count != 0)
+            if (SwcUsing3doArchive())
+                SwcDraw3doVduStatic(0);
+            else
                 SwcDrawVduShape(0, &swcDeadVduShapes[0], swcVduStaticFrame[0]);
         } else if (get_mode(0) == 1) {
             SwcDrawPlayerStatus();
@@ -1380,7 +1433,9 @@ int SdlDrawSwcCockpit(void)
     }
     if (!anCockpitDamageState[2]) {
         if (get_mode(1) == 0 || swcVduDead[1]) {
-            if (swcDeadVduShapes[1].count != 0)
+            if (SwcUsing3doArchive())
+                SwcDraw3doVduStatic(1);
+            else
                 SwcDrawVduShape(1, &swcDeadVduShapes[1], swcVduStaticFrame[1]);
         } else if (get_mode(1) == 3) {
             SwcDrawTargetStatus();
