@@ -1075,6 +1075,16 @@ check-fuzz-sm1: fuzz-flight
 check-fuzz-sm2: fuzz-flight
 	python3 fuzz/runFuzzer.py "$(FUZZ_OUT_DIR)/flight-fuzzer" "$(if $(SM2_DATA),$(SM2_DATA),$(MODERN_RUN_DIR))" --campaign sm2 $(FUZZ_ARGS)
 
+# The co-op session against another player's messages (MODERN_NET's), without
+# the rooms' libraries; NET_FUZZ_ARGS passes options to tests/net_fuzz.py.
+.PHONY: fuzz-net check-fuzz-net
+fuzz-net:
+	$(MAKE) MODERN_NET=1 MODERN_LOBBY=0 MODERN_OUT_DIR="$(FUZZ_OUT_DIR)" MODERN_CC="$(FUZZ_CC)" \
+		MODERN_CXX="$(FUZZ_CXX)" MODERN_FUZZING=1 "$(FUZZ_OUT_DIR)/net-fuzzer"
+
+check-fuzz-net: fuzz-net
+	python3 $(WC1_MP)/tests/net_fuzz.py "$(FUZZ_OUT_DIR)/net-fuzzer" "$(if $(GAME_DATA),$(GAME_DATA),$(MODERN_RUN_DIR))" $(NET_FUZZ_ARGS)
+
 check-fuzz-swc: fuzz-swc-flight
 	python3 fuzz/runFuzzer.py "$(FUZZ_OUT_DIR)/swc-flight-fuzzer" "$(if $(SWC_DATA),$(SWC_DATA),$(SWC_DATA_DIR))" $(FUZZ_ARGS)
 
@@ -1100,6 +1110,21 @@ $(MODERN_OUT_DIR)/swc-flight-fuzzer: $(addprefix $(MODERN_OUT_DIR)/obj/fuzz/,fli
 	$(MODERN_CXX) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) $^ \
 		$(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_PLATFORM_LIBS) \
 		$(MODERN_DEAD_STRIP_FLAGS) -fsanitize=fuzzer -o $@
+
+ifeq ($(MODERN_NET),1)
+# What another player's game sends, handled by the co-op session in a flight
+# ($(WC1_MP)/tests/net_fuzz.c, on wc1Flight.c's harness).
+FUZZ_OBJS += $(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o
+$(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o: $(WC1_MP)/tests/net_fuzz.c fuzz/flight.h $(REFERENCE_HEADERS) include/wc1sdl.h | modern-check-sdl
+	@mkdir -p $(dir $@)
+	$(MODERN_CC) $(MODERN_CPPFLAGS) $(NANOPB_CPPFLAGS) -Ifuzz $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
+
+$(MODERN_OUT_DIR)/net-fuzzer: $(addprefix $(MODERN_OUT_DIR)/obj/fuzz/,net_fuzz.o wc1Flight.o) \
+		$(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) $(MODERN_GAMEPLAY_OBJS) $(MODERN_IX_OBJS)
+	$(MODERN_CXX) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) $^ \
+		$(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_NET_LIBS) $(MODERN_PLATFORM_LIBS) \
+		$(MODERN_DEAD_STRIP_FLAGS) -fsanitize=fuzzer -o $@
+endif
 
 # Sanitizer flag changes must not leave fatal handlers in cached objects.
 $(FUZZ_OBJS) $(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) \

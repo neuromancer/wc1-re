@@ -198,6 +198,12 @@ open game**:
 | `WCFPS=n` | The host's frames a second, which set the game's speed |
 | `WCROCKS=on`, `soft` or `off`; `WCWINGBUMPS=harmless` or `game` | The host's asteroid fields, and collisions between the players' ships |
 
+A room's guests must know its code. A TCP host (`--host-game`, `WCNET=1`)
+listens on every network interface and takes whoever connects, with no
+password, so host that way only on a network you trust. The launcher remembers
+playing alone or in a room, never hosting or joining over TCP: those are one
+launch's choice.
+
 In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and
 `/latency` change those settings. Any pilot's landing, ejection or death ends
 the mission for everyone, and the *Tiger's Claw* is landed on from astern.

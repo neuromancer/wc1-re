@@ -75,8 +75,12 @@ const SdlOption g_aSdlOptions[] = {
      .defaultValue = SDL_LAUNCHER_FLIGHT_FPS_NORMAL, .flag = "--flight-fps=",
      .title = "spaceflight frame rate"},
     /* Co-op (net/launch.h): --room=, --join=, --host-game and --callsign=
-       set these (SdlNetLauncherArgument), two at once for a room or a host. */
-    {.key = "net_mode", SDL_OPTION_AT(netMode), .maximum = SDL_LAUNCHER_NET_JOIN},
+       set these (SdlNetLauncherArgument), two at once for a room or a host.
+       The settings keep playing alone or in a room, whose code its guests
+       must know. Hosting and joining over TCP are above the maximum, which
+       the settings neither write nor read: they are one launch's choice, so
+       that no later launch opens a port unasked. */
+    {.key = "net_mode", SDL_OPTION_AT(netMode), .maximum = SDL_LAUNCHER_NET_ROOM},
     {.key = "net_where", .kind = SDL_OPTION_TEXT, SDL_OPTION_AT(netWhere)},
     {.key = "net_callsign", .kind = SDL_OPTION_TEXT, SDL_OPTION_AT(netCallsign)},
 };
