@@ -1937,6 +1937,14 @@ msgid "Callsign"
 msgstr "Indicatif"
 
 msgctxt "LauncherWindow"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "LauncherWindow"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "LauncherWindow"
 msgid "The pilot's own"
 msgstr "Celui du pilote"
 

@@ -116,6 +116,8 @@ typedef struct SdlLauncherOptions {
     char netWhere[SDL_LAUNCHER_NET_WHERE_CAPACITY];
     /* The callsign flown under in co-op; empty for the pilot's own. */
     char netCallsign[SDL_LAUNCHER_NET_CALLSIGN_CAPACITY];
+    /* A co-op game's password, for this launch only: empty for none. */
+    char netPassword[SDL_LAUNCHER_NET_PASSWORD_CAPACITY];
     /* The mission a room's host started from the launcher, for this launch
      * only: series from 1 and mission from 0; series 0 for the barracks. */
     int netSeries;

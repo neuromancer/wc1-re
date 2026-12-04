@@ -1990,6 +1990,14 @@ msgid "Callsign"
 msgstr "Indicativo"
 
 msgctxt "LauncherWindow"
+msgid "Password"
+msgstr "Contraseña"
+
+msgctxt "LauncherWindow"
+msgid "None"
+msgstr "Ninguna"
+
+msgctxt "LauncherWindow"
 msgid "The pilot's own"
 msgstr "El del piloto"
 

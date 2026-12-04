@@ -20,10 +20,12 @@ enum SdlLauncherNetMode {
 #define SDL_LAUNCHER_NET_WHERE_CAPACITY 256
 /* 13 characters, as a pilot's callsign. */
 #define SDL_LAUNCHER_NET_CALLSIGN_CAPACITY 14
+/* A game's password: 64 characters, as dosbox3d takes. */
+#define SDL_LAUNCHER_NET_PASSWORD_CAPACITY 65
 
 struct SdlLauncherOptions;
 
-/* --room=, --join=, --host-game and --callsign=: 1 when ARGUMENT is one of
+/* --room=, --join=, --host-game, --callsign= and --password=: 1 when ARGUMENT is one of
  * them, -1 when its value is invalid (said on stderr), 0 when it is none. */
 int SdlNetLauncherArgument(const char *argument, struct SdlLauncherOptions *options);
 

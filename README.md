@@ -169,6 +169,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--room=CODE` | Meet in a lobbylink room for co-op |
 | `--host-game`, `--join=ADDRESS[:PORT]` | Host co-op over TCP, or join the game hosted at that address |
 | `--callsign=NAME` | The callsign flown under in co-op |
+| `--password=TEXT` | A password for the co-op game: only games given the same one fly together |
 
 ## Co-op over the network
 
@@ -191,6 +192,7 @@ open game**:
 | `WCHOST=address` | Join the game hosted at that address over TCP |
 | `WCNET=1` | Host over TCP |
 | `WCPORT=port` | The TCP port, 13255 by default |
+| `WCPASSWORD=text` | The game's password: a link to a game with another, or with none, is refused. Unset, the default, asks for none |
 | `WCPLAYERS=n` | The seats of a room this game creates: 2, or 3 for two wingmen |
 | `WCLOBBY=url` | The lobby server, https://pqrstuvw.xyz/lobbylink by default |
 | `MIS=n`, `SERIES=n` | Fly that mission at once, and again after a death |
@@ -199,9 +201,12 @@ open game**:
 | `WCROCKS=on`, `soft` or `off`; `WCWINGBUMPS=harmless` or `game` | The host's asteroid fields, and collisions between the players' ships |
 
 A room's guests must know its code. A TCP host (`--host-game`, `WCNET=1`)
-listens on every network interface and takes whoever connects, with no
-password, so host that way only on a network you trust. The launcher remembers
-playing alone or in a room, never hosting or joining over TCP: those are one
+listens on every network interface and takes whoever connects, unless the game
+has a password (`--password`, the Multiplayer tab's **Password**, or the
+page's box beside **Private**): then a game flies only with the games given the
+same one. The password is sent as it is, so it keeps strangers out and is no
+secret from whoever carries the link. The launcher remembers playing alone or
+in a room, never hosting or joining over TCP nor a password: those are one
 launch's choice.
 
 In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and

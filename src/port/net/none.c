@@ -143,7 +143,8 @@ short SdlNetWreckTime(int type, short time)
 int SdlNetLauncherArgument(const char *argument, struct SdlLauncherOptions *options)
 {
     if (strncmp(argument, "--room=", 7) != 0 && strncmp(argument, "--join=", 7) != 0 &&
-        strcmp(argument, "--host-game") != 0 && strncmp(argument, "--callsign=", 11) != 0)
+        strcmp(argument, "--host-game") != 0 && strncmp(argument, "--callsign=", 11) != 0 &&
+        strncmp(argument, "--password=", 11) != 0)
         return 0;
     fprintf(stderr, "%s: this build has no co-op; make it with MODERN_NET=1.\n", argument);
     return -1;
