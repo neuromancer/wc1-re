@@ -438,6 +438,10 @@ unsigned int approach_speed(short ship, int targetSpeed)
     int delta;
     int acceleration;
 
+#ifdef SDL_PORT
+    if (SdlNetSkipApproachSpeed(ship))
+        return 0;
+#endif
     acceleration = GetShipAccelerationRate(ship);
     delta = targetSpeed - anShipSpeed[ship];
 
@@ -544,6 +548,12 @@ int inflict_damage(short attacker, short victim, short damage,
     short quadrant;
     short destroyed;
     int sideDot;
+#ifdef SDL_PORT
+    int netResult;
+
+    if (SdlNetDamage(attacker, victim, &damage, impactDirection, &netResult))
+        return netResult;
+#endif
 
     if (bPlayerVulnerable == 0 && victim == 0)
         return 0;
@@ -1413,6 +1423,10 @@ short Explosion(short obj)
             asObjectCounterArray[obj] =
                 (short)(aObjectTypeData[
                     aeObjectTypeList[obj]].damageCapacity >> 2) + 8;
+#ifdef SDL_PORT
+            asObjectCounterArray[obj] = SdlNetWreckTime(
+                aeObjectTypeList[obj], asObjectCounterArray[obj]);
+#endif
         } else {
             explosion = ShipExplosion(obj);
             explosion_shock_wave(
@@ -1520,8 +1534,19 @@ int explosion_shock_wave(short obj, short blastDamage)
 /* Function start: 0x420040 */
 int explode(short attacker, short victim)
 {
+#ifdef SDL_PORT
+    int netResult;
+
+    if (SdlNetExplode(attacker, victim, &netResult))
+        return netResult;
+    /* A host's roll already decided a replayed explosion. */
+    if (victim < 10 && acShipRating[victim] != -1 &&
+        acShipRating[victim] != RATING_ACE_ICEMAN &&
+        !SdlNetOutcomeDecided()) {
+#else
     if (victim < 10 && acShipRating[victim] != -1 &&
         acShipRating[victim] != RATING_ACE_ICEMAN) {
+#endif
         if (acShipRating[victim] > RATING_ACE_ICEMAN) {
             if (ace_status(
                     (acShipRating[victim] -
@@ -1945,6 +1970,12 @@ int fire_weapon(short obj, short weapon)
     int sound;
     short projectileSpeed;
     short projectile;
+#ifdef SDL_PORT
+    int netResult;
+
+    if (SdlNetFireWeapon(obj, weapon, &netResult))
+        return netResult;
+#endif
 
     projectileSpeed = 10;
     weaponOffset = obj * sizeof(aShipWeaponsTable[0]) +

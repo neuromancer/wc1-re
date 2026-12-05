@@ -12,6 +12,10 @@ import {
 import { ControlsView, InputBinding, InputRow, PadControl, PadDevice } from "controls.slint";
 import { CalibrationView, CalibrationStep, CalibrationMessage, StickView, DeadZoneText } from "calibration.slint";
 export { DeadZoneText, PadControl, CalibrationStep, CalibrationMessage, StickView }
+// Lines that end in "// multiplayer" are left out of a build without co-op
+// (CMakeLists.txt).
+import { Multiplayer, MultiplayerTab, RoomSeat, HallNotice } from "../../../third_party/wc1-re-mp/launcher/multiplayer.slint"; // multiplayer
+export { Multiplayer, RoomSeat, HallNotice } // multiplayer
 
 export enum LauncherMessage {
     choose-directory, path-too-long, not-directory, missing-swc-file,
@@ -37,7 +41,7 @@ export component LauncherWindow inherits Window {
     // 0 the tabs, 2 the joystick calibration.
     in-out property <int> page: 0;
     // The tab shown: 0 the installation, 1 the options, 2 the joystick, 3 the
-    // keyboard and mouse.
+    // keyboard and mouse, 4 multiplayer.
     in-out property <int> settings-tab: 0;
 
     in property <image> title-artwork;
@@ -100,6 +104,9 @@ export component LauncherWindow inherits Window {
     in-out property <float> joystick-dead-zone: 22;
 
     in property <bool> path-valid: false;
+    // A room being joined holds the start for its host's.
+    property <bool> room-joining;
+    room-joining: Multiplayer.room-joining; // multiplayer
     in property <bool> picker-error: false;
     in property <bool> swc-demo: false;
     in property <bool> sm1-data: false;
@@ -767,6 +774,11 @@ export component LauncherWindow inherits Window {
                         }
                     }
                 }
+
+                Tab { // multiplayer
+                    title: @tr("Multiplayer"); // multiplayer
+                    MultiplayerTab { } // multiplayer
+                } // multiplayer
             }
 
             // Every tab shares these: the pilot transfers, then the game's
@@ -797,7 +809,7 @@ export component LauncherWindow inherits Window {
 
                 Button {
                     text: root.swc-demo ? @tr("Start SWC") : @tr("Start WC1");
-                    enabled: root.path-valid;
+                    enabled: root.path-valid && !root.room-joining;
                     primary: true;
                     clicked => {
                         root.launch-requested(0, false);

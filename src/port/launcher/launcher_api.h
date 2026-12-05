@@ -3,6 +3,7 @@
 
 #include "../input/joystick_calibration.h"
 #include "../input/pad_bindings.h"
+#include "../net/launch.h"
 
 #include <stddef.h>
 
@@ -110,6 +111,17 @@ typedef struct SdlLauncherOptions {
      * machine to use (empty: the best one the folder has). */
     char mt32Roms[SDL_LAUNCHER_DIRECTORY_CAPACITY];
     char mt32Model[SDL_LAUNCHER_MT32_MODEL_CAPACITY];
+    int netMode; /* SdlLauncherNetMode */
+    /* The room code, or the host's address with an optional ":port". */
+    char netWhere[SDL_LAUNCHER_NET_WHERE_CAPACITY];
+    /* The callsign flown under in co-op; empty for the pilot's own. */
+    char netCallsign[SDL_LAUNCHER_NET_CALLSIGN_CAPACITY];
+    /* A co-op game's password, for this launch only: empty for none. */
+    char netPassword[SDL_LAUNCHER_NET_PASSWORD_CAPACITY];
+    /* The mission a room's host started from the launcher, for this launch
+     * only: series from 1 and mission from 0; series 0 for the barracks. */
+    int netSeries;
+    int netMission;
     int swcDemo;
     int campaign; /* This launch's SdlLauncherCampaign. Not a saved preference. */
     int transferPilot; /* Open the transfer barracks for this launch only. */

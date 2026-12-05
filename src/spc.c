@@ -1002,7 +1002,8 @@ unsigned int house_keep_objects(void)
                 /* SWC CODE_02 +0x414a checks range alone. Keep the existing
                    SDL WC1 approach check for non-SWC flights. */
                 if (nTgtRange < 700 &&
-                    (SdlSwcFlightActive() || nFacingToTargetValue > 75)) {
+                    (SdlSwcFlightActive() || nFacingToTargetValue > 75) &&
+                    (!SdlNetLandingFacing() || nTargetFacingValue > 70)) {
 #else
                 if (nTgtRange < 700 &&
                     nFacingToTargetValue > 75 &&
