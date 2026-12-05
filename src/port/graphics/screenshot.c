@@ -2,7 +2,9 @@
  * folder (platform/folders.c), named as ScummVM names its own, and a line
  * says so for two seconds: in WC1's 8-row font, drawn on a copy of the frame,
  * or as one of SWC's notices (swc_options.c). The renderers save the picture
- * before drawing that line, so neither the game nor any screenshot sees it. */
+ * before drawing that line, so neither the game nor any screenshot sees it.
+ * The co-op session's wait note is drawn the same way, a third of the way
+ * down: in flight, over the view. */
 #include "wc1.h"
 
 #include "video_internal.h"
@@ -28,6 +30,9 @@ static char g_szScreenshotMessage[64];
 static Uint32 g_dwScreenshotMessageEnd;
 /* Whether the frame last shown carried the message. */
 static int g_bScreenshotMessageShown;
+static char g_szWaitNote[64];
+/* The wait note the frame last shown carried. */
+static char g_szWaitNoteShown[64];
 static unsigned char g_abScreenshotFrame[SDL_PORT_FRAME_WIDTH *
                                          SDL_PORT_FRAME_HEIGHT];
 
@@ -181,38 +186,58 @@ static void DrawScreenshotText(unsigned char *frame, const unsigned char *font,
     }
 }
 
+/* Draws text centred at row y of the copy of the frame, lightest on a
+   shadow in the darkest, to read on any palette. */
+static void DrawScreenshotLine(const unsigned char *font,
+                               const unsigned char *palette, const char *text,
+                               int y)
+{
+    const char *character;
+    int width;
+    int x;
+
+    width = 0;
+    for (character = text; *character != 0; character++)
+        width += font[4 + (unsigned char)*character];
+    x = (SDL_PORT_FRAME_WIDTH - width) / 2;
+    DrawScreenshotText(g_abScreenshotFrame, font, text, x + 1, y + 1,
+                       ScreenshotPaletteExtreme(palette, 0));
+    DrawScreenshotText(g_abScreenshotFrame, font, text, x, y,
+                       ScreenshotPaletteExtreme(palette, 1));
+}
+
 const unsigned char *SdlScreenshotFrame(const unsigned char *pixels,
                                         const unsigned char *palette)
 {
     const unsigned char *font;
-    const char *character;
     int height;
-    int width;
-    int x;
 
     g_bScreenshotMessageShown = ScreenshotMessageUp();
+    SDL_strlcpy(g_szWaitNoteShown, g_szWaitNote, sizeof(g_szWaitNoteShown));
     /* Font 1, which the game loads early and never lets go. */
     font = apTextFonts[1];
-    if (!g_bScreenshotMessageShown || font == 0 || pixels == 0 ||
-        palette == 0)
+    if ((!g_bScreenshotMessageShown && g_szWaitNote[0] == 0) || font == 0 ||
+        pixels == 0 || palette == 0)
         return pixels;
     height = font[0] | font[1] << 8;
     if (height < 1 || height > 16)
         return pixels;
-    width = 0;
-    for (character = g_szScreenshotMessage; *character != 0; character++)
-        width += font[4 + (unsigned char)*character];
-    x = (SDL_PORT_FRAME_WIDTH - width) / 2;
     memcpy(g_abScreenshotFrame, pixels, sizeof(g_abScreenshotFrame));
-    /* Lightest on a shadow in the darkest, to read on any palette. */
-    DrawScreenshotText(g_abScreenshotFrame, font, g_szScreenshotMessage,
-                       x + 1, 3, ScreenshotPaletteExtreme(palette, 0));
-    DrawScreenshotText(g_abScreenshotFrame, font, g_szScreenshotMessage, x, 2,
-                       ScreenshotPaletteExtreme(palette, 1));
+    if (g_bScreenshotMessageShown)
+        DrawScreenshotLine(font, palette, g_szScreenshotMessage, 2);
+    if (g_szWaitNote[0] != 0)
+        DrawScreenshotLine(font, palette, g_szWaitNote,
+                           SDL_PORT_FRAME_HEIGHT / 3 - height / 2);
     return g_abScreenshotFrame;
 }
 
 int SdlScreenshotMessageChanged(void)
 {
-    return g_bScreenshotMessageShown != ScreenshotMessageUp();
+    return g_bScreenshotMessageShown != ScreenshotMessageUp() ||
+        strcmp(g_szWaitNoteShown, g_szWaitNote) != 0;
+}
+
+void SdlShowWaitNote(const char *text)
+{
+    SDL_strlcpy(g_szWaitNote, text != 0 ? text : "", sizeof(g_szWaitNote));
 }

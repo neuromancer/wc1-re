@@ -1115,7 +1115,8 @@ ifeq ($(MODERN_NET),1)
 # What another player's game sends, handled by the co-op session in a flight
 # ($(WC1_MP)/tests/net_fuzz.c, on wc1Flight.c's harness).
 FUZZ_OBJS += $(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o
-$(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o: $(WC1_MP)/tests/net_fuzz.c fuzz/flight.h $(REFERENCE_HEADERS) include/wc1sdl.h | modern-check-sdl
+$(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o: $(WC1_MP)/tests/net_fuzz.c fuzz/flight.h $(REFERENCE_HEADERS) include/wc1sdl.h \
+		$(WC1_MP)/net/net_internal.h $(WC1_MP)/net/wc1.pb.h | modern-check-sdl
 	@mkdir -p $(dir $@)
 	$(MODERN_CC) $(MODERN_CPPFLAGS) $(NANOPB_CPPFLAGS) -Ifuzz $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
 

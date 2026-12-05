@@ -19,12 +19,16 @@ const char *SdlSaveScreenshot(const unsigned char *pixels, int width,
    viewport for NULL. */
 const char *SdlSaveRendererScreenshot(SDL_Renderer *renderer,
                                       const SDL_Rect *area);
-/* The 320x200 frame to show: pixels, or while the message is up, a copy
-   with it drawn in the game's font, in palette's colours. */
+/* The 320x200 frame to show: pixels, or while the message or the wait note
+   is up, a copy with them drawn in the game's font, in palette's colours. */
 const unsigned char *SdlScreenshotFrame(const unsigned char *pixels,
                                         const unsigned char *palette);
-/* Whether the message has come or gone since a frame was last shown. */
+/* Whether the message or the wait note has come or gone since a frame was
+   last shown. */
 int SdlScreenshotMessageChanged(void);
+/* A line across the frame while the game stands still in a wait of the
+   co-op session's ("MANIAC paused"), until NULL or "" clears it. */
+void SdlShowWaitNote(const char *text);
 
 #ifdef __cplusplus
 }

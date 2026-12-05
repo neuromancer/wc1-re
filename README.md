@@ -212,9 +212,11 @@ launch's choice.
 In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and
 `/latency` change those settings. Any pilot's landing, ejection or death ends
 the mission for everyone, and the *Tiger's Claw* is landed on from astern.
-The flight waits for a pilot who falls behind, but not for good: the host goes
-on without a guest that has held the game for five minutes, and a guest flies
-on alone when its host has sent nothing for as long.
+The flight waits for a pilot who falls behind, and for one who pauses for as
+long as their game is still running; the others see "*Callsign* paused" while
+they wait. A pilot whose game has gone (closed, or the machine asleep) is left
+behind after 30 seconds: the host goes on without that guest, or a guest flies
+on alone.
 
 ## Build from source
 
