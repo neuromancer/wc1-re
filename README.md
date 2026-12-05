@@ -166,6 +166,55 @@ ejecting, or dying; quit from the barracks menu.
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 | `--gyro-aiming` | A controller's gyroscope turns the ship |
 | `--fair-asteroids` | Fewer asteroids and mines, and slower rocks aimed at the ship |
+| `--room=CODE` | Meet in a lobbylink room for co-op |
+| `--host-game`, `--join=ADDRESS[:PORT]` | Host co-op over TCP, or join the game hosted at that address |
+| `--callsign=NAME` | The callsign flown under in co-op |
+| `--password=TEXT` | A password for the co-op game: only games given the same one fly together |
+
+## Co-op over the network
+
+A port built with `MODERN_NET=1`, as the releases are, flies co-op missions
+with the Wing Commander multiplayer of
+[dosbox3d](https://github.com/fireflyk64/dosbox3d), native or
+[in the browser](https://fireflyk64.github.io/dosbox/): it speaks the same
+messages, so any mix of them can share a game. The host's game runs the
+mission; each wingman flies their own ship. As in dosbox3d, the settings are
+environment variables, which the launcher's **Multiplayer** tab and the
+`--room`, `--host-game` and `--join` options also set. In the tab, **Join room**
+shows who is in the room, browser players too, with a chat; the host picks the
+mission, and its **Start** starts everyone's game. The public lobby, the one the
+browser pages share, is there too: its chat, **Advertise my room**, and **Join
+open game**:
+
+| Variable | Effect |
+| --- | --- |
+| `WCROOM=code` | Meet in a lobbylink room (4 to 64 letters, digits, `-` or `_`); the first in hosts. Browser players can only meet this way |
+| `WCHOST=address` | Join the game hosted at that address over TCP |
+| `WCNET=1` | Host over TCP |
+| `WCPORT=port` | The TCP port, 13255 by default |
+| `WCPASSWORD=text` | The game's password: a link to a game with another, or with none, is refused. Unset, the default, asks for none |
+| `WCPLAYERS=n` | The seats of a room this game creates: 2, or 3 for two wingmen |
+| `WCLOBBY=url` | The lobby server, https://pqrstuvw.xyz/lobbylink by default |
+| `MIS=n`, `SERIES=n` | Fly that mission at once, and again after a death |
+| `WCCALLSIGN`, `WCLASTNAME` | The pilot's names |
+| `WCFPS=n` | The host's frames a second, which set the game's speed |
+| `WCROCKS=on`, `soft` or `off`; `WCWINGBUMPS=harmless` or `game` | The host's asteroid fields, and collisions between the players' ships |
+
+A room's guests must know its code. A TCP host (`--host-game`, `WCNET=1`)
+listens on every network interface and takes whoever connects, unless the game
+has a password (`--password`, the Multiplayer tab's **Password**, or the
+page's box beside **Private**): then a game flies only with the games given the
+same one. The password is sent as it is, so it keeps strangers out and is no
+secret from whoever carries the link. The launcher remembers playing alone or
+in a room, never hosting or joining over TCP nor a password: those are one
+launch's choice.
+
+In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and
+`/latency` change those settings. Any pilot's landing, ejection or death ends
+the mission for everyone, and the *Tiger's Claw* is landed on from astern.
+The flight waits for a pilot who falls behind, but not for good: the host goes
+on without a guest that has held the game for five minutes, and a guest flies
+on alone when its host has sent nothing for as long.
 
 ## Build from source
 
@@ -177,6 +226,27 @@ make -j modern-gui
 This needs Python 3.10+, a C/C++ compiler, the SDL2 and LZO2 development
 packages, CMake, Rust, and a C++20 compiler; the game is written to
 `out-modern/`. `make -j` rebuilds the original `WC1.EXE`.
+
+Co-op comes from [wc1-re-mp](https://github.com/fireflyk64/wc1-re-mp)
+(BSD 2-Clause), the submodule `third_party/wc1-re-mp`, with `MODERN_NET=1`
+(`make -j modern-gui MODERN_NET=1`), as the releases are built. Without it
+the port flies alone and needs neither the submodule nor the network
+libraries. Its rooms are C and C++ throughout (lobbylink's C++ client on
+libdatachannel and Mbed TLS), and CMake builds them; without CMake (or with
+`MODERN_LOBBY=0`) the port has TCP games only. `make check-net` tests the
+network messages and the public lobby's chat rules, and
+`third_party/wc1-re-mp/tests/crossplay.sh` flies the port with the browser
+version in a room on the live lobby server.
+
+`make modern-web` builds the port for the browser with
+[Emscripten](https://emscripten.org/) (`emcc` on `PATH`), co-op always in
+it, and its page: a site in `out-web/site` to serve as it is. The page is
+[dosbox3d's](https://fireflyk64.github.io/dosbox/) (wc1-re-mp's `web/page`,
+made by its `bin/sync-wcnet.py`), cut to this game: the player drops GOG's
+installer of *Wing Commander: 35th Anniversary Edition* (the Kilrathi Saga in
+it) or of *Wing Commander - Legacy Edition*, or a zip of the game's folder,
+and nothing leaves the browser. Its rooms and public lobby are the ones the
+native port and dosbox3d's page meet in, so their pilots fly together.
 
 On Debian and Ubuntu, the packages are:
 

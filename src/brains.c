@@ -38,9 +38,16 @@ void cruise_home(short obj)
         return;
 
     if ((abShipTurnList[obj] & 7) == 5) {
+#ifdef SDL_PORT
+        if (nYourWingman == obj &&
+            distance_from_object(obj, 0) > 16000 &&
+            !SdlNetKeepFarShip(obj))
+            remove_object(obj);
+#else
         if (nYourWingman == obj &&
             distance_from_object(obj, 0) > 16000)
             remove_object(obj);
+#endif
 
         if (aeObjectClass[obj] == OBJECT_CLASS_CAPITAL_SHIP)
             approach_cruise_speed(obj);
@@ -129,8 +136,13 @@ void run_away(short obj)
         fire_afterburner(obj, 40);
     else
         approach_full_speed(obj);
+#ifdef SDL_PORT
+    if (distance_from_object(obj, 0) > 16000 && !SdlNetKeepFarShip(obj))
+        remove_object(obj);
+#else
     if (distance_from_object(obj, 0) > 16000)
         remove_object(obj);
+#endif
 }
 
 /* Function start: 0x409AC0 */
@@ -811,6 +823,10 @@ void ship_intelligence(short obj)
 {
     short target;
 
+#ifdef SDL_PORT
+    if (SdlNetSkipIntelligence(obj))
+        return;
+#endif
     if (regulate_turn(obj) != 0)
         return;
     switch (aeShipMissionType[obj]) {
@@ -929,6 +945,10 @@ void stationary_intelligence(short obj)
 /* Function start: 0x40B140 */
 void capital_ship_intelligence(short obj)
 {
+#ifdef SDL_PORT
+    if (SdlNetSkipIntelligence(obj))
+        return;
+#endif
     if (regulate_turn(obj) != 0)
         return;
     switch (aeShipMissionType[obj]) {

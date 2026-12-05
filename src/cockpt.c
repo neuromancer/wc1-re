@@ -2997,6 +2997,10 @@ void vid_transmit(void)
 /* Function start: 0x417AC0 */
 void vid_equiv(short obj, short message)
 {
+#ifdef SDL_PORT
+    if (SdlNetSkipCommMessage(obj))
+        return;
+#endif
     if (get_mode(VDU_RIGHT) != VDU_MODE_COMMUNICATIONS &&
         nTrainSimActive == 0 &&
         nCannedSceneMode == 0 && nCameraViewMode == 0 &&

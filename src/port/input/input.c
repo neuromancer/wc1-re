@@ -78,6 +78,9 @@ int MessageBoxA(HWND window, const char *text, const char *title, UINT type)
 
 BOOL QueryPerformanceCounter(LARGE_INTEGER *counter)
 {
+#ifdef __EMSCRIPTEN__
+    SdlThreadsPoll();
+#endif
     counter->QuadPart = (int64_t)SDL_GetPerformanceCounter();
     return TRUE;
 }
@@ -122,6 +125,9 @@ void LeaveCriticalSection(CRITICAL_SECTION *criticalSection)
 
 DWORD SdlGetTicks(void)
 {
+#ifdef __EMSCRIPTEN__
+    SdlThreadsPoll();
+#endif
     return SDL_GetTicks();
 }
 
@@ -262,5 +268,9 @@ int SdlSetCursorPosition(int x, int y)
 
 void SdlSleep(DWORD milliseconds)
 {
+#ifdef __EMSCRIPTEN__
+    SdlThreadsSleep(milliseconds);
+#else
     SDL_Delay(milliseconds);
+#endif
 }

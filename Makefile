@@ -11,10 +11,12 @@
 #   make run-original   run the retail WC1.EXE in DREAMM
 #   make modern         build the SDL2 port, out-modern/wc1-modern
 #   make modern-gui     build the SDL2 port with its launcher
+#   MODERN_NET=1        add co-op multiplayer to either (wc1-re-mp)
 #   make modern-swc     build the Super Wing Commander demo viewer
 #   make run-modern     run the SDL2 port in MODERN_RUN_DIR (data/full)
 #   make site           build the source browser, out/site/html
 #   make check-fuzz     build and run the flight fuzzer
+#   make check-net      check the network codec against libprotobuf's bytes
 
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
@@ -542,6 +544,33 @@ MODERN_DEAD_STRIP_OTHER = -Wl,--gc-sections
 MODERN_DEAD_STRIP_FLAGS = $(if $(filter Darwin,$(UNAME_S)),\
 	$(MODERN_DEAD_STRIP_DARWIN),$(MODERN_DEAD_STRIP_OTHER))
 
+# The browser's port (make modern-web): WebAssembly, built with Emscripten
+# (emcc on PATH), and the page that runs it, a site in out-web/site. Co-op is
+# always in it, in the rooms of dosbox3d's page (wc1-re-mp's web/).
+ifeq ($(MODERN_WEB),1)
+override MODERN_NET = 1
+MODERN_OUT_DIR = out-web
+MODERN_TARGET = $(MODERN_OUT_DIR)/wc1re.js
+MODERN_CC = emcc
+MODERN_CXX = em++
+# (_GNU_SOURCE: Emscripten's libc keeps PATH_MAX behind it.)
+MODERN_SDL_CFLAGS = -sUSE_SDL=2 -D_GNU_SOURCE
+MODERN_SDL_LIBS = -sUSE_SDL=2
+MODERN_WEB_LZO = $(MODERN_OUT_DIR)/deps/lzo
+MODERN_LZO_CFLAGS = -I$(MODERN_WEB_LZO)/include/lzo
+MODERN_LZO_INCLUDEDIR = $(MODERN_WEB_LZO)/include
+MODERN_LZO_LIBS = $(MODERN_WEB_LZO)/lib/liblzo2.a
+override MODERN_SANITIZER_FLAGS =
+# The game's loops wait by sleeping (Asyncify lets the browser run then),
+# and the page starts it in its own time (createWC1RE, callMain).
+MODERN_PLATFORM_LIBS = -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576 \
+	-sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=4194304 \
+	-sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createWC1RE -sENVIRONMENT=web \
+	-sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 \
+	-sMAX_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1 \
+	-sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain -lidbfs.js --profiling-funcs
+endif
+
 # The original game's units, built with SDL_PORT. globals.c defines the
 # raster tables that WC1.EXE takes from raster.asm.
 MODERN_GAMEPLAY_SRCS = \
@@ -728,12 +757,40 @@ MODERN_IX_OBJS = \
 MODERN_BASE_HOST_OBJS = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_BASE_HOST_SRCS))
 MODERN_YMFM_OBJS = $(patsubst %.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_YMFM_SRCS))
 MODERN_MUNT_OBJS = $(patsubst %.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_MUNT_SRCS))
+# Co-op with dosbox3d's WC1 multiplayer comes from wc1-re-mp, a submodule,
+# with MODERN_NET=1, as releases build. Without it the port links
+# src/port/net/none.c and needs neither the submodule nor its libraries.
+MODERN_NET ?= 0
+WC1_MP = third_party/wc1-re-mp
+ifneq ($(MODERN_NET),1)
+MODERN_NET_OBJS = $(MODERN_OUT_DIR)/obj/port/net/none.o
+.PHONY: check-net net-proto
+check-net net-proto:
+	$(MAKE) MODERN_NET=1 $@
+else ifneq (,$(wildcard $(WC1_MP)/port.mk))
+include $(WC1_MP)/port.mk
+else
+modern-check-deps: modern-check-mp
+.PHONY: modern-check-mp
+modern-check-mp:
+	@echo "MODERN_NET=1 needs $(WC1_MP); run 'git submodule update --init --recursive'." >&2
+	@exit 1
+endif
+# Rebuild what MODERN_NET chooses when it changes, so the game links again.
+MODERN_NET_FLAG = $(MODERN_OUT_DIR)/net.flag
+$(MODERN_NET_OBJS): $(MODERN_NET_FLAG)
+$(MODERN_NET_FLAG): FORCE
+	@mkdir -p $(dir $@)
+	@echo $(MODERN_NET) | cmp -s - $@ || echo $(MODERN_NET) > $@
+.PHONY: FORCE
+FORCE:
 MODERN_GAME_HOST_OBJS = \
 	$(MODERN_OUT_DIR)/obj/towns_font.o \
 	$(MODERN_OUT_DIR)/obj/hires_cockpit_font.o \
 	$(MODERN_OUT_DIR)/obj/swc_hud_truetype.o \
 	$(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_GAME_HOST_SRCS)) \
 	$(patsubst src/%.cpp,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_GAME_HOST_CXX_SRCS)) \
+	$(MODERN_NET_OBJS) $(MODERN_NANOPB_OBJS) \
 	$(MODERN_YMFM_OBJS) $(MODERN_MUNT_OBJS)
 MODERN_LAUNCHER_OBJ = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_LAUNCHER_SRC))
 MODERN_STATIC_GUI_LAUNCHER_OBJ = $(MODERN_OUT_DIR)/obj/port/platform/launcher_gui.o
@@ -785,11 +842,62 @@ update-translations:
 SLINT_TR_EXTRACTOR ?= slint-tr-extractor
 update-launcher-translations:
 	@mkdir -p $(MODERN_OUT_DIR)
-	$(SLINT_TR_EXTRACTOR) --package-name wc1-re -o $(MODERN_OUT_DIR)/launcher.pot $(MODERN_GUI_SOURCE_DIR)/launcher.slint
+	$(SLINT_TR_EXTRACTOR) --package-name wc1-re -o $(MODERN_OUT_DIR)/launcher.pot $(MODERN_GUI_SOURCE_DIR)/launcher.slint \
+		$(wildcard $(WC1_MP)/launcher/multiplayer.slint)
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/es/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/fr/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
 
 modern: $(MODERN_TARGET)
+
+.PHONY: modern-web
+modern-web:
+	$(MAKE) MODERN_WEB=1 modern-web-site
+
+ifeq ($(MODERN_WEB),1)
+modern-check-deps: modern-check-web
+.PHONY: modern-check-web
+modern-check-web:
+	@command -v emcc >/dev/null 2>&1 || { \
+		echo "make modern-web needs Emscripten's emcc on PATH (source emsdk_env.sh)." >&2; \
+		exit 1; \
+	}
+
+# LZO, from its release, for WebAssembly.
+MODERN_WEB_LZO_VERSION = 2.10
+MODERN_WEB_LZO_SHA256 = c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072
+$(MODERN_LZO_LIBS): | modern-check-web
+	@mkdir -p $(MODERN_WEB_LZO)-build
+	curl -fsSL -o $(MODERN_WEB_LZO)-build/lzo.tar.gz \
+		https://www.oberhumer.com/opensource/lzo/download/lzo-$(MODERN_WEB_LZO_VERSION).tar.gz
+	test "$$($(MODERN_CMAKE) -E sha256sum $(MODERN_WEB_LZO)-build/lzo.tar.gz | cut -d' ' -f1)" = \
+		"$(MODERN_WEB_LZO_SHA256)"
+	tar -xzf $(MODERN_WEB_LZO)-build/lzo.tar.gz -C $(MODERN_WEB_LZO)-build
+	CMAKE_POLICY_VERSION_MINIMUM=3.5 emcmake $(MODERN_CMAKE) \
+		-S $(MODERN_WEB_LZO)-build/lzo-$(MODERN_WEB_LZO_VERSION) -B $(MODERN_WEB_LZO)-build/build \
+		-DCMAKE_BUILD_TYPE=Release -DENABLE_SHARED=OFF -DENABLE_STATIC=ON > $(MODERN_WEB_LZO)-build/cmake.log
+	$(MODERN_CMAKE) --build $(MODERN_WEB_LZO)-build/build --target lzo_static_lib \
+		> $(MODERN_WEB_LZO)-build/build.log
+	@mkdir -p $(MODERN_WEB_LZO)/lib $(MODERN_WEB_LZO)/include
+	cp -R $(MODERN_WEB_LZO)-build/lzo-$(MODERN_WEB_LZO_VERSION)/include/lzo $(MODERN_WEB_LZO)/include/
+	cp $(MODERN_WEB_LZO)-build/build/liblzo2.a $@
+modern-check-deps: $(MODERN_LZO_LIBS)
+
+# The site: wc1-re-mp's page (dosbox3d's, cut to this port), the port, its
+# translations and voices, lobbylink's browser client, and innoextract for
+# GOG's installers.
+MODERN_WEB_SITE = $(MODERN_OUT_DIR)/site
+MODERN_WEB_INNO = $(MODERN_OUT_DIR)/deps/inno-build/innoextract.js
+.PHONY: modern-web-site
+modern-web-site: $(MODERN_TARGET) $(MODERN_WEB_INNO) $(MODERN_TRANSLATIONS) $(MODERN_VOICES)
+	@mkdir -p $(MODERN_WEB_SITE)/translations $(MODERN_WEB_SITE)/voices
+	cp $(WC1_MP)/web/page/* $(MODERN_TARGET) $(MODERN_TARGET:.js=.wasm) \
+		$(WC1_MP)/third_party/lobbylink/web/p2p-client.js \
+		$(MODERN_WEB_INNO) $(MODERN_WEB_INNO:.js=.wasm) $(MODERN_WEB_SITE)/
+	cp $(MODERN_TRANSLATIONS) $(MODERN_WEB_SITE)/translations/
+	cp $(MODERN_VOICES) $(MODERN_WEB_SITE)/voices/
+$(MODERN_WEB_INNO): | modern-check-web
+	$(WC1_MP)/web/build-innoextract.sh $(MODERN_OUT_DIR)/deps
+endif
 
 modern-swc: $(SWC_TARGET)
 
@@ -838,6 +946,8 @@ $(MODERN_GUI_TARGET): $(MODERN_GUI_GAME_OBJS) $(MODERN_GUI_SRCS) Makefile | $(SW
 		-DCMAKE_CXX_COMPILER="$(MODERN_CXX)" \
 		-DCMAKE_BUILD_TYPE=$(MODERN_GUI_BUILD_TYPE) \
 		-DWC1_GAME_OBJECTS="$(subst $(MODERN_SPACE),;,$(MODERN_GUI_CMAKE_OBJECTS))" \
+		-DWC1_GAME_LIBRARIES="$(MODERN_GUI_NET_LIBS)" \
+		-DWC1_MULTIPLAYER=$(if $(filter 1,$(MODERN_NET)),ON,OFF) \
 		-DWC1_GAME_SANITIZERS=$(if $(MODERN_SANITIZER_FLAGS),ON,OFF) \
 		-DWC1_GUI_OUTPUT_DIRECTORY="$(abspath $(MODERN_OUT_DIR))" \
 		$$(cat $(MODERN_GUI_BUILD_DIR)/moved-cmake-args 2>/dev/null) \
@@ -960,7 +1070,7 @@ $(MODERN_TARGET): \
 	@mkdir -p $(dir $@)
 	$(MODERN_CXX) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) \
 		$^ $(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) \
-		$(MODERN_PLATFORM_LIBS) \
+		$(MODERN_NET_LIBS) $(MODERN_PLATFORM_LIBS) \
 		$(MODERN_DEAD_STRIP_FLAGS) -o $@
 
 run-modern: modern
@@ -1042,6 +1152,16 @@ check-fuzz-sm1: fuzz-flight
 check-fuzz-sm2: fuzz-flight
 	python3 fuzz/runFuzzer.py "$(FUZZ_OUT_DIR)/flight-fuzzer" "$(if $(SM2_DATA),$(SM2_DATA),$(MODERN_RUN_DIR))" --campaign sm2 $(FUZZ_ARGS)
 
+# The co-op session against another player's messages (MODERN_NET's), without
+# the rooms' libraries; NET_FUZZ_ARGS passes options to tests/net_fuzz.py.
+.PHONY: fuzz-net check-fuzz-net
+fuzz-net:
+	$(MAKE) MODERN_NET=1 MODERN_LOBBY=0 MODERN_OUT_DIR="$(FUZZ_OUT_DIR)" MODERN_CC="$(FUZZ_CC)" \
+		MODERN_CXX="$(FUZZ_CXX)" MODERN_FUZZING=1 "$(FUZZ_OUT_DIR)/net-fuzzer"
+
+check-fuzz-net: fuzz-net
+	python3 $(WC1_MP)/tests/net_fuzz.py "$(FUZZ_OUT_DIR)/net-fuzzer" "$(if $(GAME_DATA),$(GAME_DATA),$(MODERN_RUN_DIR))" $(NET_FUZZ_ARGS)
+
 check-fuzz-swc: fuzz-swc-flight
 	python3 fuzz/runFuzzer.py "$(FUZZ_OUT_DIR)/swc-flight-fuzzer" "$(if $(SWC_DATA),$(SWC_DATA),$(SWC_DATA_DIR))" $(FUZZ_ARGS)
 
@@ -1068,6 +1188,21 @@ $(MODERN_OUT_DIR)/swc-flight-fuzzer: $(addprefix $(MODERN_OUT_DIR)/obj/fuzz/,fli
 		$(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_PLATFORM_LIBS) \
 		$(MODERN_DEAD_STRIP_FLAGS) -fsanitize=fuzzer -o $@
 
+ifeq ($(MODERN_NET),1)
+# What another player's game sends, handled by the co-op session in a flight
+# ($(WC1_MP)/tests/net_fuzz.c, on wc1Flight.c's harness).
+FUZZ_OBJS += $(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o
+$(MODERN_OUT_DIR)/obj/fuzz/net_fuzz.o: $(WC1_MP)/tests/net_fuzz.c fuzz/flight.h $(REFERENCE_HEADERS) include/wc1sdl.h | modern-check-sdl
+	@mkdir -p $(dir $@)
+	$(MODERN_CC) $(MODERN_CPPFLAGS) $(NANOPB_CPPFLAGS) -Ifuzz $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
+
+$(MODERN_OUT_DIR)/net-fuzzer: $(addprefix $(MODERN_OUT_DIR)/obj/fuzz/,net_fuzz.o wc1Flight.o) \
+		$(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) $(MODERN_GAMEPLAY_OBJS) $(MODERN_IX_OBJS)
+	$(MODERN_CXX) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) $^ \
+		$(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_NET_LIBS) $(MODERN_PLATFORM_LIBS) \
+		$(MODERN_DEAD_STRIP_FLAGS) -fsanitize=fuzzer -o $@
+endif
+
 # Sanitizer flag changes must not leave fatal handlers in cached objects.
 $(FUZZ_OBJS) $(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) \
 		$(MODERN_GAMEPLAY_OBJS) $(MODERN_IX_OBJS): Makefile
@@ -1092,6 +1227,6 @@ clean-modern:
 
 .PHONY: all verify-hash \
 	dreamm run run-check run-original debug \
-	modern modern-gui modern-swc modern-check-sdl modern-check-deps \
+	modern modern-gui modern-swc modern-web modern-check-sdl modern-check-deps \
 	run-modern run-modern-gui run-modern-dos run-modern-mission run-modern-swc \
 	site clean clean-run clean-dreamm clean-modern

@@ -40,6 +40,30 @@ The SDL2 release packages may include these components:
   https://www.schristiancollins.com/generaluser.php
   See GENERALUSER-GS-LICENSE.txt. This General MIDI bank supplies SWC's host
   music instruments; it is not the original QuickTime synthesizer bank.
+- wc1-re-mp, the co-op multiplayer, statically linked under the BSD-2-Clause
+  license: https://github.com/fireflyk64/wc1-re-mp
+  See WC1-RE-MP-LICENSE.txt. With it, for its rooms and messages, also
+  statically linked:
+  - lobbylink's C++ client, under the BSD-2-Clause license:
+    https://github.com/danielrh/lobbylink  See LOBBYLINK-LICENSE.txt.
+    It includes JSON for Modern C++ by Niels Lohmann, under the MIT license:
+    https://github.com/nlohmann/json  See JSON-LICENSE.txt.
+  - libdatachannel and libjuice by Paul-Louis Ageneau, under MPL-2.0:
+    https://github.com/fireflyk64/libdatachannel/tree/wc1 and
+    https://github.com/paullouisageneau/libjuice  See MPL-2.0.txt. Their
+    source is at those addresses.
+  - usrsctp, under the BSD-3-Clause license: https://github.com/sctplab/usrsctp
+    See USRSCTP-LICENSE.txt.
+  - plog by Sergey Podobry, under the MIT license:
+    https://github.com/SergiusTheBest/plog  See PLOG-LICENSE.txt.
+  - Mbed TLS 4.3.0, under Apache-2.0: https://github.com/Mbed-TLS/mbedtls
+    See MBEDTLS-LICENSE.txt.
+  - utf8proc 2.12.0, under the MIT license:
+    https://github.com/JuliaStrings/utf8proc  See UTF8PROC-LICENSE.txt.
+  - Mozilla's root certificates, as certifi packages them, under MPL-2.0:
+    https://github.com/certifi/python-certifi  See MPL-2.0.txt.
+  - nanopb 0.4.9.3, under the zlib license: https://github.com/nanopb/nanopb
+    See NANOPB-LICENSE.txt.
 - Spanish translation by L@Zar0, text revision by darkpadawan (v1.1, 2021).
   Adapted to wc1-re catalogs with local corrections in 2026.
   See SPANISH-TRANSLATION-NOTICE.txt for the original credits and terms.
