@@ -170,6 +170,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--host-game`, `--join=ADDRESS[:PORT]` | Host co-op over TCP, or join the game hosted at that address |
 | `--callsign=NAME` | The callsign flown under in co-op |
 | `--password=TEXT` | A password for the co-op game: only games given the same one fly together |
+| `--pause-forever` | As a co-op host, wait for a paused pilot as long as their game runs, not five minutes |
 
 ## Co-op over the network
 
@@ -193,6 +194,7 @@ open game**:
 | `WCNET=1` | Host over TCP |
 | `WCPORT=port` | The TCP port, 13255 by default |
 | `WCPASSWORD=text` | The game's password: a link to a game with another, or with none, is refused. Unset, the default, asks for none |
+| `WCNET_PAUSE=forever` | The host waits for a paused pilot as long as their game runs; unset, the default, five minutes |
 | `WCPLAYERS=n` | The seats of a room this game creates: 2, or 3 for two wingmen |
 | `WCLOBBY=url` | The lobby server, https://pqrstuvw.xyz/lobbylink by default |
 | `MIS=n`, `SERIES=n` | Fly that mission at once, and again after a death |
@@ -212,11 +214,14 @@ launch's choice.
 In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and
 `/latency` change those settings. Any pilot's landing, ejection or death ends
 the mission for everyone, and the *Tiger's Claw* is landed on from astern.
-The flight waits for a pilot who falls behind, and for one who pauses for as
-long as their game is still running; the others see "*Callsign* paused" while
-they wait. A pilot whose game has gone (closed, or the machine asleep) is left
-behind after 30 seconds: the host goes on without that guest, or a guest flies
-on alone.
+The flight waits for a pilot who falls behind; the others see "*Callsign*
+paused" while they wait for one who has paused. The host leaves a guest behind
+whose game has gone (closed, or the machine asleep: nothing sent for 30
+seconds), whose game runs but has stopped keeping up (30 seconds), or who has
+been paused for five minutes; that guest flies on alone, as a guest does whose
+host has gone. Players who trust each other can let a pause last: a host given
+`--pause-forever` (`WCNET_PAUSE=forever`) waits for a paused pilot as long as
+their game runs.
 
 ## Build from source
 

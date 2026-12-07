@@ -25,8 +25,9 @@ enum SdlLauncherNetMode {
 
 struct SdlLauncherOptions;
 
-/* --room=, --join=, --host-game, --callsign= and --password=: 1 when ARGUMENT is one of
- * them, -1 when its value is invalid (said on stderr), 0 when it is none. */
+/* --room=, --join=, --host-game, --callsign=, --password= and --pause-forever:
+ * 1 when ARGUMENT is one of them, -1 when its value is invalid (said on
+ * stderr), 0 when it is none. */
 int SdlNetLauncherArgument(const char *argument, struct SdlLauncherOptions *options);
 
 /* The environment for the co-op game OPTIONS chose; 0 when its room code or
