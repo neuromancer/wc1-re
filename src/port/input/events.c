@@ -3,6 +3,10 @@
 #include "graphics/screenshot.h"
 #include "graphics/video_internal.h"
 
+#ifdef __APPLE__
+#include <CoreGraphics/CGDirectDisplay.h>
+#endif
+
 static int SdlTranslateVirtualKey(SDL_Keycode key)
 {
     if (key >= SDLK_a && key <= SDLK_z)
@@ -283,6 +287,10 @@ static int g_nSdlMouseGrabSuspendDepth;
 static void SdlApplyMouseGrab(void)
 {
     SDL_Window *window;
+#ifdef __APPLE__
+    static SDL_bool cursorHidden;
+    SDL_bool grabbed;
+#endif
 
     window = hMainWindow;
     if (window == 0)
@@ -293,6 +301,17 @@ static void SdlApplyMouseGrab(void)
                 g_nSdlMouseGrabSuspendDepth == 0
             ? SDL_TRUE
             : SDL_FALSE);
+#ifdef __APPLE__
+    /* Cocoa can replace SDL's invisible cursor when the mouse moves (#63).
+       Keep the system cursor hidden for as long as flight owns the mouse. */
+    grabbed = SDL_GetWindowMouseGrab(window);
+    if (grabbed != cursorHidden) {
+        CGError error = grabbed ? CGDisplayHideCursor(kCGDirectMainDisplay)
+                                : CGDisplayShowCursor(kCGDirectMainDisplay);
+        if (error == kCGErrorSuccess)
+            cursorHidden = grabbed;
+    }
+#endif
 }
 
 void SdlSetMouseGrab(int enabled)

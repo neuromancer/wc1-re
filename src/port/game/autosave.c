@@ -484,6 +484,6 @@ failed:
         SDL_snprintf(message, sizeof(message), "Could not read or write %s.\n"
             "Autosave is off for this game. Check the file and its permissions.\n"
             "You can still use manual save slots 1-7.", SdlSaveGameFileName());
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Autosave failed", message, hMainWindow);
+        MessageBoxA(hMainWindow, message, "Autosave failed", MB_ICONERROR);
     }
 }

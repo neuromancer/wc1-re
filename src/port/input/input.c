@@ -71,8 +71,10 @@ int MessageBoxA(HWND window, const char *text, const char *title, UINT type)
     messageFlags = (type & MB_ICONERROR) != 0
                        ? SDL_MESSAGEBOX_ERROR
                        : SDL_MESSAGEBOX_WARNING;
+    SdlSuspendMouseGrab();
     SDL_ShowSimpleMessageBox(messageFlags, title, text,
                              (SDL_Window *)window);
+    SdlResumeMouseGrab();
     return (type & MB_OKCANCEL) != 0 ? IDCANCEL : IDOK;
 }
 

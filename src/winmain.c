@@ -685,6 +685,7 @@ void ShutdownGameWindow(void)
         SDL_Window *window;
 
         bMainWindowAlive = 0;
+        SdlSetMouseGrab(0);
         if ((dwIxStreamerStatus & 1) != 0)
             ix_streamer_destroy();
         ServiceAudioStream();
