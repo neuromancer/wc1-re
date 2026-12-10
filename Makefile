@@ -672,6 +672,7 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/graphics/interpolation.c \
 	src/port/graphics/png.c \
 	src/port/graphics/screenshot.c \
+	src/port/graphics/text_writer.c \
 	src/port/platform/folders.c \
 	src/port/platform/options.c \
 	src/port/input/gyro.c \

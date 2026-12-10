@@ -282,8 +282,7 @@ void DrawFormattedText(const char *format, ...)
 
     va_start(arguments, format);
 #ifdef SDL_PORT
-    FormatTextTokens((void (__stdcall *)(int))DrawTextCharacter,
-                     format, &arguments);
+    FormatTextTokens(SdlDrawTextCharacter, format, &arguments);
 #else
     FormatTextTokens((void (__stdcall *)(int))DrawTextCharacter,
                      format, arguments);
@@ -303,8 +302,7 @@ void FormatTextBufferFromStart(const char *format, ...)
     pCurTextContext->textCursor =
         pCurTextContext->text;
 #ifdef SDL_PORT
-    FormatTextTokens((void (__stdcall *)(int))AppendTextCharacter,
-                     format, &arguments);
+    FormatTextTokens(SdlAppendTextCharacter, format, &arguments);
 #else
     FormatTextTokens((void (__stdcall *)(int))AppendTextCharacter,
                      format, arguments);
@@ -322,8 +320,7 @@ void AppendFormattedText(const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
-    FormatTextTokens((void (__stdcall *)(int))AppendTextCharacter,
-                     format, &arguments);
+    FormatTextTokens(SdlAppendTextCharacter, format, &arguments);
     va_end(arguments);
 #else
     FormatTextTokens((void (__stdcall *)(int))AppendTextCharacter,
