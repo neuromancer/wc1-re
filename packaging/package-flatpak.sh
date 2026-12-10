@@ -6,10 +6,9 @@ portable=${2:?usage: package-flatpak.sh VERSION PORTABLE_DIRECTORY}
 case "$version" in
     *[!A-Za-z0-9._-]*) echo "Invalid release version: $version" >&2; exit 1 ;;
 esac
-# CI artifacts are development builds; releases, candidates included, are
-# stable.
+# Multiplayer playtests and CI artifacts are development builds.
 case "$version" in
-    ci-*) release_type=development ;;
+    ci-*|*-mp-*) release_type=development ;;
     *) release_type=stable ;;
 esac
 test "$(uname -m)" = x86_64

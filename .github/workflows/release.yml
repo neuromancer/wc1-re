@@ -30,11 +30,11 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          # A release candidate, vMAJOR.MINOR.PATCH-rcN, is published as a full
-          # release, which becomes the latest, so that players test it.
+          # Release candidates (-rcN) are full releases. Multiplayer playtests
+          # (-mp-N) are published as prereleases.
           if [[ "$EVENT_NAME" == push && "$REF_TYPE" == tag ]]; then
-            if [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
-              echo "Release tags must match vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rcN: $REF_NAME" >&2
+            if [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+|-mp-[0-9]+)?$ ]]; then
+              echo "Expected vMAJOR.MINOR.PATCH with an optional -rcN or -mp-N suffix: $REF_NAME" >&2
               exit 1
             fi
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -373,7 +373,25 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.metadata.outputs.version }}
         run: |
-          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          notes="$RUNNER_TEMP/release-notes.md"
+          release_flags=()
+          : > "$notes"
+          if [[ "$RELEASE_TAG" == *-mp-* ]]; then
+            release_flags=(--prerelease --latest=false)
+            cat >> "$notes" <<'EOF'
+          **Multiplayer playtest**
+
+          Each player needs their own Wing Commander game data. In the launcher's
+          **Multiplayer** tab, enter the same room code and choose **Join room**.
+          The first player to join hosts. Once the wingman appears, the host can
+          choose a mission and press **Start**.
+
+          For direct LAN play, use `--host-game` on one machine and
+          `--join=HOST_LAN_IP` on the other, substituting the host's local IP address.
+
+          EOF
+          fi
+          cat >> "$notes" <<'EOF'
           **Steam Deck / Linux Flatpak:** in Desktop Mode, install the `.flatpak`
           with `flatpak install --user ./downloaded.flatpak` (replace the filename),
           then add **Wing Commander** to Steam as a non-Steam game. Select your own
@@ -388,5 +406,5 @@ jobs:
             gh release create "$RELEASE_TAG" \
               ./*.zip ./*.dmg ./*-setup.exe ./*.flatpak ./SHA256SUMS \
               --verify-tag --generate-notes --title "$RELEASE_TAG" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
+              "${release_flags[@]}" --notes-file "$notes"
           fi
