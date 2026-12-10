@@ -84,6 +84,25 @@ bool read_path_setting(std::string_view value, char *target, size_t capacity)
     return true;
 }
 
+/* A line of text the player typed, such as a room code or callsign. */
+bool valid_text_setting(std::string_view value)
+{
+    for (const char character : value) {
+        if (static_cast<unsigned char>(character) < ' ' || character == '\x7f')
+            return false;
+    }
+    return !value.empty() && valid_setting_utf8(value);
+}
+
+bool read_text_setting(std::string_view value, char *target, size_t capacity)
+{
+    if (value.size() >= capacity || !valid_text_setting(value))
+        return false;
+    std::memcpy(target, value.data(), value.size());
+    target[value.size()] = '\0';
+    return true;
+}
+
 /* A libmt32emu machine id: lowercase letters, digits and underscores. */
 bool valid_machine_id(std::string_view value, size_t capacity)
 {
@@ -126,6 +145,9 @@ void read_option(SdlLauncherOptions &options, const SdlOption &option, std::stri
             field[value.size()] = '\0';
         }
         break;
+    case SDL_OPTION_TEXT:
+        read_text_setting(value, field, option.size);
+        break;
     }
 }
 
@@ -151,6 +173,10 @@ void write_option(std::ostream &output, const SdlLauncherOptions &options, const
         break;
     case SDL_OPTION_NAME:
         if (valid_machine_id(field, option.size))
+            output << option.key << '=' << field << '\n';
+        break;
+    case SDL_OPTION_TEXT:
+        if (valid_text_setting(std::string_view(field, strnlen(field, option.size))))
             output << option.key << '=' << field << '\n';
         break;
     }

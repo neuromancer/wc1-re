@@ -64,8 +64,10 @@ fi
 # installations, and WC1 saves beside their data. Home access excludes
 # ~/.var/app, so the Steam Flatpak's default library is granted on its own.
 # Device access also supports controllers on older SteamOS Flatpak versions.
+# Co-op needs the network: the lobby server, a room's WebRTC links, and TCP
+# games hosted or joined on a LAN.
 flatpak build-finish "$build_dir" --command=wc1-modern \
-    --share=ipc --socket=x11 --socket=wayland --socket=pulseaudio --device=all \
+    --share=ipc --share=network --socket=x11 --socket=wayland --socket=pulseaudio --device=all \
     --filesystem=home --filesystem=/run/media --filesystem=/media --filesystem=/mnt \
     --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps \
     --filesystem=~/.var/app/com.valvesoftware.Steam/data/Steam/steamapps
