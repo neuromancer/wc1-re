@@ -223,6 +223,13 @@ host has gone. Players who trust each other can let a pause last: a host given
 `--pause-forever` (`WCNET_PAUSE=forever`) waits for a paused pilot as long as
 their game runs.
 
+Over TCP, a wingman joins the host when their game reaches the barracks,
+trying for 20 seconds; the host, in the Mission Hangar, waits until its wingman
+goes there too, so that they fly the mission from its start. Each wait says so
+on the screen, and Escape ends it: the game is played alone, and a wingman who
+comes later still joins the host's flight. The host takes IPv4 and IPv6 on its
+port (13255 unless `WCPORT` says otherwise), which its firewall must let in.
+
 ## Build from source
 
 ```sh
