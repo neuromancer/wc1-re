@@ -193,7 +193,7 @@ open game**:
 | `WCHOST=address` | Join the game hosted at that address over TCP |
 | `WCNET=1` | Host over TCP |
 | `WCPORT=port` | The TCP port, 13255 by default |
-| `WCPASSWORD=text` | The game's password: a link to a game with another, or with none, is refused. Unset, the default, asks for none |
+| `WCPASSWORD=text` | The game's password (up to 64 characters, spaces around it dropped): a host turns away a guest with another, or with none. Unset, the default, asks for none |
 | `WCNET_PAUSE=forever` | The host waits for a paused pilot as long as their game runs; unset, the default, five minutes |
 | `WCPLAYERS=n` | The seats of a room this game creates: 2, or 3 for two wingmen |
 | `WCLOBBY=url` | The lobby server, https://pqrstuvw.xyz/lobbylink by default |
@@ -205,11 +205,16 @@ open game**:
 A room's guests must know its code. A TCP host (`--host-game`, `WCNET=1`)
 listens on every network interface and takes whoever connects, unless the game
 has a password (`--password`, the Multiplayer tab's **Password**, or the
-page's box beside **Private**): then a game flies only with the games given the
-same one. The password is sent as it is, so it keeps strangers out and is no
-secret from whoever carries the link. The launcher remembers playing alone or
-in a room, never hosting or joining over TCP nor a password: those are one
-launch's choice.
+page's box beside **Private**): then it flies only with guests given the same
+one. The host's password decides: a host with none takes everyone, whatever
+they typed. In a room the password is settled when a guest comes in, before
+anyone flies: a host with one turns away a guest with another, or none, and
+that guest leaves the room, saying why ("*Host*'s game has a password: type it
+and join again"); the room's chat says who was turned away. The Password field
+is fixed while the tab is in a room. The password is sent as it is, to the
+host alone, so it keeps strangers out and is no secret from whoever carries
+the link. The launcher remembers playing alone or in a room, never hosting or
+joining over TCP nor a password: those are one launch's choice.
 
 In flight, `0` opens a chat line; on the host, `/rocks`, `/bumps` and
 `/latency` change those settings. Any pilot's landing, ejection or death ends
