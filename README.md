@@ -257,6 +257,16 @@ network messages and the public lobby's chat rules, and
 `third_party/wc1-re-mp/tests/crossplay.sh` flies the port with the browser
 version in a room on the live lobby server.
 
+`make modern-web` builds the port for the browser with
+[Emscripten](https://emscripten.org/) (`emcc` on `PATH`), co-op always in
+it, and its page: a site in `out-web/site` to serve as it is. The page is
+[dosbox3d's](https://fireflyk64.github.io/dosbox/) (wc1-re-mp's `web/page`,
+made by its `bin/sync-wcnet.py`), cut to this game: the player drops GOG's
+installer of *Wing Commander: 35th Anniversary Edition* (the Kilrathi Saga in
+it) or of *Wing Commander - Legacy Edition*, or a zip of the game's folder,
+and nothing leaves the browser. Its rooms and public lobby are the ones the
+native port and dosbox3d's page meet in, so their pilots fly together.
+
 On Debian and Ubuntu, the packages are:
 
 ```sh

@@ -1701,7 +1701,12 @@ unsigned int death_sequence(void)
     free_cockpit();
     StopMusicUnlessSuppressed();
     if (nMemoryConfig == 1)
+#ifdef SDL_PORT
+        /* The function takes none; WebAssembly traps the argument. */
+        SceneLeaveHook();
+#else
         SceneLeaveHook(0x20);
+#endif
 
     spacetrack(MUSIC_FUNERAL, 2, 1);
     frame = 0;

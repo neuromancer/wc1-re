@@ -286,7 +286,12 @@ unsigned int PlayScrambleHangarScene(void)
     soundHandle = 0;
 #endif
     if (nMemoryConfig == 1)
+#ifdef SDL_PORT
+        /* The function takes none; WebAssembly traps the argument. */
+        SceneLeaveHook();
+#else
         SceneLeaveHook(0x1b);
+#endif
     else
         PreloadMusicTrackHook(MUSIC_SCRAMBLE);
     spacetrack(MUSIC_SCRAMBLE, 1, -1);
