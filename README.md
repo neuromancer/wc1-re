@@ -242,9 +242,11 @@ git submodule update --init --recursive
 make -j modern-gui
 ```
 
-This needs Python 3.10+, a C/C++ compiler, the SDL2 and LZO2 development
-packages, CMake, Rust, and a C++20 compiler; the game is written to
-`out-modern/`. `make -j` rebuilds the original `WC1.EXE`.
+This needs Python 3.10+, C and C++20 compilers, the LZO2 development package,
+CMake, and Rust. On macOS, the first build downloads and builds the release's
+SDL2 with support for the Logitech Freedom 2.4. On other platforms, install
+the SDL2 development package. The game is written to `out-modern/`.
+`make -j` rebuilds the original `WC1.EXE`.
 
 Co-op comes from [wc1-re-mp](https://github.com/fireflyk64/wc1-re-mp)
 (BSD 2-Clause), the submodule `third_party/wc1-re-mp`, with `MODERN_NET=1`

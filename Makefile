@@ -505,6 +505,18 @@ MISSION_FLAGS ?=
 
 MODERN_CC ?= cc
 MODERN_CXX ?= c++
+ifeq ($(UNAME_S),Darwin)
+# Use the same joystick drivers in source builds and in the macOS downloads.
+ifndef MODERN_SDL2_CONFIG
+MACOS_SDL2_PREFIX = $(MODERN_OUT_DIR)/macos-sdl2
+MODERN_SDL2_CONFIG = $(MACOS_SDL2_PREFIX)/bin/sdl2-config
+modern-check-sdl: $(MACOS_SDL2_PREFIX)/.installed
+$(MACOS_SDL2_PREFIX)/.installed: packaging/build-macos-sdl2.sh packaging/sdl2-macos-freedom.patch
+	CC="$(MODERN_CC)" CXX="$(MODERN_CXX)" packaging/build-macos-sdl2.sh "$(abspath $(MACOS_SDL2_PREFIX))"
+	@touch "$@"
+endif
+MODERN_GUI_SDL2_ARG = -DSDL2_DIR="$(shell "$(MODERN_SDL2_CONFIG)" --prefix)/lib/cmake/SDL2"
+endif
 MODERN_SDL2_CONFIG ?= sdl2-config
 MODERN_SDL_CFLAGS = $(shell \
 	$(MODERN_SDL2_CONFIG) --cflags 2>/dev/null || \
@@ -873,6 +885,7 @@ $(MODERN_GUI_TARGET): $(MODERN_GUI_GAME_OBJS) $(MODERN_GUI_SRCS) Makefile | $(SW
 		-DWC1_MULTIPLAYER=$(if $(filter 1,$(MODERN_NET)),ON,OFF) \
 		-DWC1_GAME_SANITIZERS=$(if $(MODERN_SANITIZER_FLAGS),ON,OFF) \
 		-DWC1_GUI_OUTPUT_DIRECTORY="$(abspath $(MODERN_OUT_DIR))" \
+		$(MODERN_GUI_SDL2_ARG) \
 		$$(cat $(MODERN_GUI_BUILD_DIR)/moved-cmake-args 2>/dev/null) \
 		$(MODERN_GUI_CMAKE_ARGS)
 	@rm -f $(MODERN_GUI_BUILD_DIR)/moved-cmake-args

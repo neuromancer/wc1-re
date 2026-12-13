@@ -112,6 +112,7 @@ jobs:
           # Homebrew's sdl2 is sdl2-compat, which needs SDL3 at run time.
           deps_prefix="$RUNNER_TEMP/wc1-macos-deps"
           packaging/build-macos-deps.sh "$deps_prefix"
+          echo "MODERN_SDL2_CONFIG=$deps_prefix/bin/sdl2-config" >> "$GITHUB_ENV"
           echo "$deps_prefix/bin" >> "$GITHUB_PATH"
           echo "PKG_CONFIG_PATH=$deps_prefix/lib/pkgconfig" >> "$GITHUB_ENV"
       - name: Install macOS packaging tools

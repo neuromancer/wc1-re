@@ -4,6 +4,7 @@ Bundled runtime components
 The SDL2 release packages may include these components:
 
 - SDL 2, under the zlib license: https://www.libsdl.org/
+  The macOS build includes wc1-re's joystick detection fix for the Logitech Freedom 2.4.
 - LZO 2, under GPL-2.0-or-later: https://www.oberhumer.com/opensource/lzo/
 - LLVM compiler-rt and libc++, under Apache-2.0 WITH LLVM-exception:
   https://llvm.org/

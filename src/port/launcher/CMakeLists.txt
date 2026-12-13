@@ -55,7 +55,13 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(NativeFileDialogExtended)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(WC1_SDL2 REQUIRED IMPORTED_TARGET sdl2)
+if(APPLE AND SDL2_DIR)
+    find_package(SDL2 CONFIG REQUIRED)
+    set(WC1_SDL_TARGET SDL2::SDL2)
+else()
+    pkg_check_modules(WC1_SDL2 REQUIRED IMPORTED_TARGET sdl2)
+    set(WC1_SDL_TARGET PkgConfig::WC1_SDL2)
+endif()
 
 add_library(wc1-slint-gui STATIC
     launcher.cpp
@@ -71,7 +77,7 @@ add_library(wc1-slint-gui STATIC
     wc1_logo.h
 )
 target_include_directories(wc1-slint-gui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(wc1-slint-gui PRIVATE Slint::Slint nfd::nfd PkgConfig::WC1_SDL2)
+target_link_libraries(wc1-slint-gui PRIVATE Slint::Slint nfd::nfd ${WC1_SDL_TARGET})
 set_target_properties(wc1-slint-gui PROPERTIES
     SLINT_BUNDLE_TRANSLATIONS "${CMAKE_CURRENT_SOURCE_DIR}/../../../translations"
     SLINT_TRANSLATION_DOMAIN launcher
@@ -216,7 +222,7 @@ if(WC1_GAME_OBJECTS)
     target_link_libraries(wc1-modern-gui PRIVATE
         ${WC1_GAME_LIBRARIES}
         wc1-slint-gui
-        PkgConfig::WC1_SDL2
+        ${WC1_SDL_TARGET}
         PkgConfig::WC1_LZO2
     )
     if(WC1_GAME_SANITIZERS AND NOT MSVC)
