@@ -107,7 +107,9 @@ jobs:
         env:
           MACOSX_DEPLOYMENT_TARGET: "15.0"
         run: |
-          brew install cmake pkg-config
+          # Homebrew builds upgrades from source on Intel runners.
+          command -v cmake >/dev/null || brew install cmake
+          command -v pkg-config >/dev/null || brew install pkg-config
           echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET" >> "$GITHUB_ENV"
           # Homebrew's sdl2 is sdl2-compat, which needs SDL3 at run time.
           deps_prefix="$RUNNER_TEMP/wc1-macos-deps"
