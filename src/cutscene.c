@@ -476,7 +476,11 @@ unsigned int DrawScrambleFrame(void)
         DrawScrambleActor(4);
         DrawScrambleActor(2);
 
-        if (bScrambleCanopyClosed == 0) {
+        if (bScrambleCanopyClosed == 0
+#ifdef SDL_PORT
+            && stCampaignState.playerShipType != OBJECT_TYPE_DRALTHI
+#endif
+        ) {
             DrawSpriteDefault(&stSceneBuffer,
                               (stScramblePlayerShipPos.x + 40),
                               (stScramblePlayerShipPos.y - 40),
@@ -556,31 +560,28 @@ unsigned int DrawScrambleFrame(void)
             break;
 #ifdef SDL_PORT
         case OBJECT_TYPE_DRALTHI:
-            /* SM2.EXE 0x40ab9c. */
-            DrawSpriteDefault(&stSceneBuffer,
-                              stScramblePlayerShipPos.x + 10,
-                              stScramblePlayerShipPos.y + 20,
-                              pScrambleShipShape,
-                              nSceneScrambleCanopyFrameValue);
-            DrawSpriteDefault(&stSceneBuffer,
-                              stScramblePlayerShipPos.x - 110,
-                              stScramblePlayerShipPos.y - 10,
-                              pScrambleCockpitShapePtr, 0);
+            SdlDrawDralthiOnDeck(stScramblePlayerShipPos.x,
+                                 stScramblePlayerShipPos.y);
             break;
 #endif
         }
 
         if (nSceneScrambleShipDetailCountValue > 0
 #ifdef SDL_PORT
-            /* SM2 has no Dralthi row for these landing damage decals. */
-            && stCampaignState.playerShipType <= OBJECT_TYPE_RAPTOR
+            && ((unsigned)stCampaignState.playerShipType <= OBJECT_TYPE_RAPTOR ||
+                stCampaignState.playerShipType == OBJECT_TYPE_DRALTHI)
 #endif
         ) {
             detailIndex = 0;
             do {
                 detailSlot = acScrambleShipDetailSlots[detailIndex];
-                detail = &aaScrambleShipDetails[
-                    stCampaignState.playerShipType][detailSlot];
+#ifdef SDL_PORT
+                if (stCampaignState.playerShipType == OBJECT_TYPE_DRALTHI)
+                    detail = SdlDralthiLandingDetail(detailSlot);
+                else
+#endif
+                    detail = &aaScrambleShipDetails[
+                        stCampaignState.playerShipType][detailSlot];
                 DrawSpriteDefault(&stSceneBuffer,
                                   (stScramblePlayerShipPos.x + detail->x),
                                   (stScramblePlayerShipPos.y + detail->y),
@@ -693,10 +694,8 @@ unsigned int scramble(void)
             break;
 #ifdef SDL_PORT
         case OBJECT_TYPE_DRALTHI:
-            stScramblePlayerShipPos.x = -40;
-            stScramblePlayerShipPos.y = 96;
-            stScrambleCockpitDetail.x = 4;
-            stScrambleCockpitDetail.y = 96;
+            stScramblePlayerShipPos.x = -172;
+            stScramblePlayerShipPos.y = 66;
             break;
 #endif
         }
@@ -845,8 +844,13 @@ unsigned int landing(signed char damageLevel)
     pScrambleShipShape =
         FetchDiskPacketRetrying(DISK_FILE_SCRAMBLE_VGA, 3, 0);
     actorShape = FetchDiskPacketRetrying(DISK_FILE_SCRAMBLE_VGA, 4, 0);
-    pScrambleDetailShape =
-        FetchDiskPacketRetrying(DISK_FILE_SCRAMBLE_VGA, 9, 0);
+#ifdef SDL_PORT
+    if (stCampaignState.playerShipType == OBJECT_TYPE_DRALTHI)
+        pScrambleDetailShape = FetchDiskPacketRetrying(cCockpitLogicalFile, 5, 0);
+    else
+#endif
+        pScrambleDetailShape =
+            FetchDiskPacketRetrying(DISK_FILE_SCRAMBLE_VGA, 9, 0);
     pScrambleOverlayShape =
         FetchDiskPacketRetrying(DISK_FILE_SCRAMBLE_VGA, 5, 0);
     bScrambleCanopyClosed = 1;
@@ -888,10 +892,13 @@ unsigned int landing(signed char damageLevel)
         stScramblePlayerShipPos.x = 124;
         stScrambleCockpitDetail.x = 124;
         break;
-    case OBJECT_TYPE_RAPTOR:
 #ifdef SDL_PORT
     case OBJECT_TYPE_DRALTHI:
+        stScramblePlayerShipPos.x = 0;
+        stScramblePlayerShipPos.y = 100;
+        break;
 #endif
+    case OBJECT_TYPE_RAPTOR:
         stScramblePlayerShipPos.x = 124;
         stScramblePlayerShipPos.y = 126;
         stScrambleCockpitDetail.x = 96;
@@ -924,6 +931,12 @@ unsigned int landing(signed char damageLevel)
         canopyFrames = apLandingCanopyFrames[damageLevel];
         stScrambleOverlay.y =
             (stScramblePlayerShipPos.y + 50);
+#ifdef SDL_PORT
+        if (stCampaignState.playerShipType == OBJECT_TYPE_DRALTHI) {
+            stScrambleOverlay.x = stScramblePlayerShipPos.x + 280;
+            stScrambleOverlay.y = stScramblePlayerShipPos.y + 84;
+        }
+#endif
         PlaySfxWaveFileByNumber(SOUND_CANOPY, -1, 0);
         nFrameSkipCounter = 1;
         for (canopyFrame = 0; canopyFrame < 30; canopyFrame++) {
@@ -941,9 +954,6 @@ unsigned int landing(signed char damageLevel)
                 break;
             case OBJECT_TYPE_RAPIER:
             case OBJECT_TYPE_RAPTOR:
-#ifdef SDL_PORT
-            case OBJECT_TYPE_DRALTHI:
-#endif
                 stScrambleCockpitDetail.x =
                     (stScrambleCockpitDetail.x + 2);
                 break;

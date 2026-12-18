@@ -847,7 +847,11 @@ unsigned int DrawDebriefingLongShot(void)
             DrawSpriteDefault(
                 &stSceneBuffer, nDebriefingOfficerX, 32,
                 pCurrentConversationBackdropShapePtr,
+#ifdef SDL_PORT
+                SdlDebriefingWingmanFrame(nDebriefingPersonality));
+#else
                 (nDebriefingPersonality + 9));
+#endif
         DrawSpriteDefault(&stSceneBuffer,
                           nDebriefingOfficerX, 32,
                           pCurrentConversationBackdropShapePtr, 6);

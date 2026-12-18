@@ -13,6 +13,47 @@ int SdlPlayingSm2(void)
     return nCampaignDataSet == 2 && !SdlSwcFlightActive();
 }
 
+short SdlDebriefingWingmanFrame(short personality)
+{
+    if (SdlPlayingSm2()) {
+        if (personality == 2)
+            return 15; /* Jazz replaces Bossman. */
+        if (personality == 5)
+            return 16; /* Doomsday replaces Paladin. */
+    }
+    return personality + 9;
+}
+
+/* PCSHIP.V05 splits the Dralthi hull across two frames (#68). */
+void SdlDrawDralthiOnDeck(short x, short y)
+{
+    if (bScrambleCanopyClosed == 0)
+        DrawSpriteDefault(&stSceneBuffer, x + 80, y - 20,
+                          pScrambleCanopyShape, nScrambleCanopyOffset);
+    DrawSpriteDefault(&stSceneBuffer, x + 120, y + 28,
+                      pScrambleShipShape, nSceneScrambleCanopyFrameValue);
+    DrawSpriteDefault(&stSceneBuffer, x, y, pScrambleCockpitShapePtr, 0);
+    DrawSpriteDefault(&stSceneBuffer, x + 320, y + 56,
+                      pScrambleCockpitShapePtr, 1);
+}
+
+const ScrambleShipDetail *SdlDralthiLandingDetail(short slot)
+{
+    /* DOS SM2.EXE's landing damage positions for PCSHIP.V05, packet 5. */
+    static const ScrambleShipDetail details[32] = {
+        {3,   8, 60}, {3,   5, 63}, {3,  67, 58}, {3, 135, 69},
+        {3, 158, 76}, {3, 205, 59}, {3, 238, 62}, {3, 250, 60},
+        {3, 348, 63}, {3, 390, 58}, {4,  20,  9}, {4,  24, 39},
+        {4,  39, 35}, {4,  40, 55}, {4,  48, 48}, {4,  49, 29},
+        {4,  56, 25}, {4,  54, 47}, {4,  75, 46}, {4,  93, 47},
+        {4, 136, 49}, {4, 174, 54}, {4, 183, 44}, {5,   3, 23},
+        {5,  25, 20}, {5,   8, 52}, {5,  53, 37}, {6, 172, 44},
+        {7, 134, 49}, {1,  53, 32}, {0,   2, 15}, {2,   2, 34}
+    };
+
+    return &details[slot];
+}
+
 /* The save file follows the launch (issue #50): COVERT.WLD for SM1.5
  * (issue #47), CRUSADE.WLD for the DOS SM2.EXE, and otherwise SAVEGAME.WLD,
  * where the pilot transfer finds WC1's and SM1's pilots. */

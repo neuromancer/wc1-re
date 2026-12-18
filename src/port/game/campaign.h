@@ -7,6 +7,10 @@ extern "C" {
 #endif
 
 int SdlPlayingSm2(void);
+short SdlDebriefingWingmanFrame(short personality);
+void SdlDrawDralthiOnDeck(short x, short y);
+struct ScrambleShipDetail;
+const struct ScrambleShipDetail *SdlDralthiLandingDetail(short slot);
 const char *SdlSaveGameFileName(void);
 void SdlSm2ClearDisguise(void);
 int SdlSm2StartDisguise(short navPoint, short linkedNav, short type);
