@@ -1,9 +1,28 @@
 #include "wc1sdl.h"
 
+#define SDL_PORT_AUDIO_RATE 22050U
+#define SDL_PORT_IX_TICK_FRAMES (SDL_PORT_AUDIO_RATE / 15U)
+#define SDL_PORT_AUDIO_BLOCK_FRAMES 256U
+#define SDL_PORT_AUDIO_MIN_BLOCKS 4U
+/* SDL_AudioSpec can describe a device buffer of up to 65535 frames. */
+#define SDL_PORT_AUDIO_MAX_BLOCKS (65536U / SDL_PORT_AUDIO_BLOCK_FRAMES)
+
 static SDL_AudioDeviceID g_wAudioDevice;
 static SdlAudioMixer g_pAudioMixer;
 static CRITICAL_SECTION *g_pAudioCriticalSection;
 static unsigned int *g_pAudioTick;
+static unsigned int g_nAudioTickFrames;
+static short mixBlocks[SDL_PORT_AUDIO_MAX_BLOCKS][SDL_PORT_AUDIO_BLOCK_FRAMES * 2];
+static SDL_sem *freeBlocks;
+static SDL_sem *readyBlocks;
+static SDL_Thread *mixThread;
+static SDL_atomic_t stopMixThread;
+static unsigned int readBlock;
+static unsigned int readOffset;
+static unsigned int activeBlocks;
+static unsigned int burstBytes;
+static unsigned int previousBurstBytes;
+static Uint32 lastReadTick;
 static Uint8 *voicePcm;
 static Uint32 voiceBytes;
 static Uint32 voicePosition;
@@ -17,16 +36,106 @@ static Uint32 voiceMouthCount;
  * above the music, without clipping. */
 #define SDL_VOICE_VOLUME 51 /* of SDL_MIX_MAXVOLUME's 128: -8 dB */
 
-/* On SDL's audio thread: the mixer's critical section guards the ix sounds,
-   the music's mutex the OriginFX music, and the device lock the voice line. */
+static void SdlMixGameAudio(Uint8 *stream, unsigned int bytes)
+{
+    unsigned int frames = bytes / (sizeof(short) * 2U);
+
+    EnterCriticalSection(g_pAudioCriticalSection);
+    g_pAudioMixer(stream, bytes);
+    SdlMixOriginFxMusic((short *)stream, frames);
+    if (g_pAudioTick != 0) {
+        g_nAudioTickFrames += frames;
+        *g_pAudioTick += g_nAudioTickFrames / SDL_PORT_IX_TICK_FRAMES;
+        g_nAudioTickFrames %= SDL_PORT_IX_TICK_FRAMES;
+    }
+    LeaveCriticalSection(g_pAudioCriticalSection);
+}
+
+/* PipeWire can need its next buffer sooner than a synth can render a block. */
+static int SdlRenderAudio(void *userData)
+{
+    unsigned int block = 0;
+
+    (void)userData;
+    while (SDL_SemWait(freeBlocks) == 0 && !SDL_AtomicGet(&stopMixThread)) {
+        SdlMixGameAudio((Uint8 *)mixBlocks[block], sizeof(mixBlocks[block]));
+        SDL_SemPost(readyBlocks);
+        block = (block + 1) % SDL_PORT_AUDIO_MAX_BLOCKS;
+    }
+    return 0;
+}
+
+static void SdlStopMixThread(void)
+{
+    if (mixThread != 0) {
+        SDL_AtomicSet(&stopMixThread, 1);
+        SDL_SemPost(freeBlocks);
+        SDL_WaitThread(mixThread, 0);
+        mixThread = 0;
+    }
+    if (freeBlocks != 0) {
+        SDL_DestroySemaphore(freeBlocks);
+        freeBlocks = 0;
+    }
+    if (readyBlocks != 0) {
+        SDL_DestroySemaphore(readyBlocks);
+        readyBlocks = 0;
+    }
+}
+
+static void SdlReadMixedAudio(Uint8 *stream, unsigned int bytes)
+{
+    Uint32 now = SDL_GetTicks();
+    unsigned int neededBlocks;
+
+    /* SDL can pull several blocks back to back for one device period. Keep
+     * that burst ready for its next period, with one block being rendered. */
+    if (now - lastReadTick >=
+        SDL_PORT_AUDIO_BLOCK_FRAMES * 1000U / (2U * SDL_PORT_AUDIO_RATE)) {
+        previousBurstBytes = burstBytes;
+        burstBytes = 0;
+    }
+    lastReadTick = now;
+    burstBytes = SDL_min(burstBytes + bytes, sizeof(mixBlocks));
+    neededBlocks = 1U + (SDL_max(previousBurstBytes, burstBytes) +
+                         sizeof(mixBlocks[0]) - 1U) / sizeof(mixBlocks[0]);
+    neededBlocks = SDL_clamp(neededBlocks, SDL_PORT_AUDIO_MIN_BLOCKS, SDL_PORT_AUDIO_MAX_BLOCKS);
+    while (activeBlocks < neededBlocks) {
+        activeBlocks++;
+        SDL_SemPost(freeBlocks);
+    }
+
+    while (bytes != 0) {
+        unsigned int count;
+
+        if (readOffset == 0 && SDL_SemTryWait(readyBlocks) != 0) {
+            SDL_memset(stream, 0, bytes);
+            return;
+        }
+        count = SDL_min(bytes, sizeof(mixBlocks[0]) - readOffset);
+        SDL_memcpy(stream, (Uint8 *)mixBlocks[readBlock] + readOffset, count);
+        stream += count;
+        bytes -= count;
+        readOffset += count;
+        if (readOffset == sizeof(mixBlocks[0])) {
+            readOffset = 0;
+            readBlock = (readBlock + 1) % SDL_PORT_AUDIO_MAX_BLOCKS;
+            if (activeBlocks > neededBlocks)
+                activeBlocks--;
+            else
+                SDL_SemPost(freeBlocks);
+        }
+    }
+}
+
+/* The device lock guards the voice cursor at the point of playback. */
 static void SdlAudioCallback(void *userData, Uint8 *stream, int bytes)
 {
     (void)userData;
-    EnterCriticalSection(g_pAudioCriticalSection);
-    g_pAudioMixer(stream, (unsigned int)bytes);
-    SdlMixOriginFxMusic(
-        (short *)stream,
-        (unsigned int)bytes / (sizeof(short) * 2U));
+    if (mixThread != 0)
+        SdlReadMixedAudio(stream, (unsigned int)bytes);
+    else
+        SdlMixGameAudio(stream, (unsigned int)bytes);
     if (voicePosition < voiceBytes) {
         Uint32 count = SDL_min((Uint32)bytes, voiceBytes - voicePosition);
         voiceBufferStart = voicePosition;
@@ -35,14 +144,10 @@ static void SdlAudioCallback(void *userData, Uint8 *stream, int bytes)
                            count, SDL_VOICE_VOLUME);
         voicePosition += count;
     }
-    if (g_pAudioTick != 0)
-        *g_pAudioTick = *g_pAudioTick + 1;
-    LeaveCriticalSection(g_pAudioCriticalSection);
 }
 
-int SdlStartAudio(SdlAudioMixer mixer,
-                     CRITICAL_SECTION *criticalSection,
-                     unsigned int *tick)
+int SdlStartAudio(SdlAudioMixer mixer, CRITICAL_SECTION *criticalSection,
+                  unsigned int *tick, int renderAhead)
 {
     SDL_AudioSpec desired;
 
@@ -53,14 +158,15 @@ int SdlStartAudio(SdlAudioMixer mixer,
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
         return FALSE;
     SDL_zero(desired);
-    desired.freq = 22050;
+    desired.freq = SDL_PORT_AUDIO_RATE;
     desired.format = AUDIO_S16SYS;
     desired.channels = 2;
-    desired.samples = 1470;
+    desired.samples = SDL_PORT_AUDIO_BLOCK_FRAMES;
     desired.callback = SdlAudioCallback;
     g_pAudioMixer = mixer;
     g_pAudioCriticalSection = criticalSection;
     g_pAudioTick = tick;
+    g_nAudioTickFrames = 0;
     g_wAudioDevice = SDL_OpenAudioDevice(0, 0, &desired, 0, 0);
     if (g_wAudioDevice == 0) {
         g_pAudioMixer = 0;
@@ -68,6 +174,19 @@ int SdlStartAudio(SdlAudioMixer mixer,
         g_pAudioTick = 0;
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         return FALSE;
+    }
+    if (renderAhead) {
+        readBlock = readOffset = 0;
+        activeBlocks = SDL_PORT_AUDIO_MIN_BLOCKS;
+        burstBytes = previousBurstBytes = 0;
+        lastReadTick = 0;
+        SDL_AtomicSet(&stopMixThread, 0);
+        freeBlocks = SDL_CreateSemaphore(activeBlocks);
+        readyBlocks = SDL_CreateSemaphore(0);
+        if (freeBlocks != 0 && readyBlocks != 0)
+            mixThread = SDL_CreateThread(SdlRenderAudio, "WC1 mixer", 0);
+        if (mixThread == 0)
+            SdlStopMixThread();
     }
     SDL_PauseAudioDevice(g_wAudioDevice, 0);
     return TRUE;
@@ -79,6 +198,7 @@ void SdlStopAudio(void)
         SDL_CloseAudioDevice(g_wAudioDevice);
         g_wAudioDevice = 0;
     }
+    SdlStopMixThread();
     SdlStopVoice();
     g_pAudioMixer = 0;
     g_pAudioCriticalSection = 0;

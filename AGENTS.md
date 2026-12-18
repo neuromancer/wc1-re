@@ -120,11 +120,12 @@ structure. Port files may be split, merged and moved freely.
 
 Everything runs on the main thread except these:
 
-- **WC1's audio callback** (`SdlAudioCallback`, `audio/audio.c`), on SDL's audio
-  thread, holds the original mixer's critical section and mixes the ix sounds,
-  the OriginFX music and the voice line. The music and its AdLib and MT-32
-  synthesizers are shared under `g_pSdlDosMusicMutex` (`audio/music.c`), the
-  voice line under the audio device's lock.
+- **WC1's audio callback** (`SdlAudioCallback`, `audio/audio.c`) mixes the voice
+  under the audio device's lock. With OriginFX active, `SdlRenderAudio` mixes
+  ix and synthesized audio ahead on a worker and hands blocks to the callback
+  through semaphores. The callback mixes digital-only audio directly. The ix
+  sounds use the original mixer's critical section, and the synthesizers use
+  `g_pSdlDosMusicMutex` (`audio/music.c`).
 - **The ix playback thread** (`ix_mixer_thread_proc`, through the `CreateThread`
   stand-in in `platform/thread.c`) only opens and closes that audio device.
 - **The frame timer** (`platform/timer.c`), on SDL's timer thread, runs the

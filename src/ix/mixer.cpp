@@ -37,8 +37,8 @@ DWORD WINAPI ix_mixer_thread_proc(void *parameter)
 #ifdef SDL_PORT
     (void)parameter;
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    if (!SdlStartAudio(ix_dspv_mix, &csMixer,
-                          &dwDspTick)) {
+    if (!SdlStartAudio(ix_dspv_mix, &csMixer, &dwDspTick,
+                       SdlOriginFxAudioActive())) {
         ix_log_printf("Fatal [%s - %d]:\n", IX_MIXER_FILE, 50);
         ix_log_printf("Failed to init SDL audio: %s", SDL_GetError());
         exit(-1);

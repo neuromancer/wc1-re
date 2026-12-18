@@ -19,8 +19,7 @@
 #define SDL_SOUND_CENTRE_PAN 64
 
 static CRITICAL_SECTION g_stSdlDosMusicAudioCriticalSection;
-/* The music, the DOS sound effects and the AdLib and MT-32 synthesizers,
-   which the audio callback renders. */
+/* Guards OriginFX and both synthesizers while the mixer renders them. */
 static SDL_mutex *g_pSdlDosMusicMutex;
 static unsigned char *g_pSdlDosMusicArchive;
 static unsigned char *g_pSdlDosAdlibTimbres;
@@ -229,6 +228,11 @@ void SdlSetSoundDevice(int device)
     g_nSdlSoundDevice = device;
 }
 
+int SdlOriginFxAudioActive(void)
+{
+    return g_bSdlDosMusicInitialized;
+}
+
 /* Whether OriginFX plays the game's music: always for DOS data, and for
  * Kilrathi Saga data when the player chose AdLib or MT-32 music. */
 int SdlUsingOriginFxMusic(void)
@@ -347,11 +351,13 @@ int SdlInitializeOriginFxAudio(int useStandaloneAudio)
         g_nSdlMusicDevice != SDL_PORT_MUSIC_INSTALLED;
     SdlUpdateDosAdlibMusicVolume();
     if (useStandaloneAudio != 0) {
+        g_bSdlOriginFxOwnsAudioDevice = 1;
         if (!SdlStartAudio(
                 SdlMixDosAdlibMusic,
-                &g_stSdlDosMusicAudioCriticalSection, 0))
+                &g_stSdlDosMusicAudioCriticalSection, 0, 1)) {
+            g_bSdlOriginFxOwnsAudioDevice = 0;
             goto failed;
-        g_bSdlOriginFxOwnsAudioDevice = 1;
+        }
         fprintf(stderr, "DOS OriginFX audio enabled: music on the %s, "
                 "sound effects on the %s.\n",
                 SdlMusicOnMt32() ? "MT-32" : "AdLib",

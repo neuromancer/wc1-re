@@ -9,9 +9,8 @@ extern "C" {
 #endif
 
 typedef void (*SdlAudioMixer)(void *, unsigned int);
-int SdlStartAudio(SdlAudioMixer mixer,
-                     CRITICAL_SECTION *criticalSection,
-                     unsigned int *tick);
+int SdlStartAudio(SdlAudioMixer mixer, CRITICAL_SECTION *criticalSection,
+                  unsigned int *tick, int renderAhead);
 void SdlStopAudio(void);
 int SdlPlayVoiceWav(const char *path);
 int SdlVoicePlaying(void);

@@ -7,6 +7,7 @@ extern "C" {
 #endif
 
 int SdlInitializeOriginFxAudio(int useStandaloneAudio);
+int SdlOriginFxAudioActive(void);
 int SdlGetOriginFxMusicSequencePosition(void);
 void SdlMixOriginFxMusic(short *samples, unsigned int frameCount);
 int SdlPlayDosSoundEffect(int soundNumber, int volume, int pan,

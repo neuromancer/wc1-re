@@ -1004,6 +1004,18 @@ $(MODERN_OUT_DIR)/obj/third_party/ymfm/%.o: third_party/ymfm/%.cpp | modern-chec
 		$(MODERN_SECTION_FLAGS) $(MODERN_SANITIZER_FLAGS) \
 		$(MODERN_DEPFLAGS) -c $< -o $@
 
+ifeq ($(UNAME_S),Linux)
+# Keep the per-sample emulator loops within the audio deadline. Fuzz builds
+# still instrument them along with the sequencer and ROM and MIDI readers.
+MODERN_SYNTH_RENDER_OBJS = $(MODERN_OUT_DIR)/obj/third_party/ymfm/ymfm_opl.o \
+	$(addprefix $(MODERN_OUT_DIR)/obj/third_party/munt/mt32emu/,\
+		Analog.o BReverbModel.o LA32Ramp.o LA32WaveGenerator.o Partial.o TVP.o)
+ifneq ($(MODERN_FUZZING),1)
+$(MODERN_SYNTH_RENDER_OBJS): override MODERN_SANITIZER_FLAGS =
+endif
+$(MODERN_SYNTH_RENDER_OBJS): Makefile
+endif
+
 $(MODERN_OUT_DIR)/obj/sound.o: src/sound.c | modern-check-deps
 	@mkdir -p $(dir $@)
 	$(MODERN_CXX) $(MODERN_CPPFLAGS) -Isrc/ix $(MODERN_CXXFLAGS) \
