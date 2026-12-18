@@ -237,6 +237,8 @@ ORIGINAL_SHA256 = d517169e57f1d6254682c03dec5c254b5101ccd787d191f639b0cac1e8a616
 ifeq ($(UNAME_S),Linux)
 WIBO_PRESET = release64-clang
 WIBO_BIN = wibo-src/build/release64-clang/wibo
+# Keep host allocations in glibc. wibo calls mimalloc directly for guest heaps.
+WIBO_CMAKE_ARGS = -DMI_OVERRIDE=OFF
 else
 WIBO_PRESET = release-macos
 WIBO_BIN = wibo-src/build/release/wibo
@@ -272,8 +274,15 @@ include/wc1funcs.h: $(GAME_FUNC_HEADERS)
 	  for header in $^; do cat $$header; echo; done; \
 	  echo '#endif /* GAME_FUNCS_H */'; } > $@
 
+# Reconfigure an existing in-tree wrapper when its build flags change.
+ifeq ($(UNAME_S),Linux)
+ifeq ($(realpath ./wibo),$(abspath $(WIBO_BIN)))
+./wibo: Makefile
+endif
+endif
 $(WIBO):
-	cd wibo-src && cmake --preset $(WIBO_PRESET) && cmake --build --preset $(WIBO_PRESET)
+	cd wibo-src && cmake --preset $(WIBO_PRESET) $(WIBO_CMAKE_ARGS) && cmake --build --preset $(WIBO_PRESET)
+	@touch -c $(WIBO_BIN)
 	ln -sf $(WIBO_BIN) $@
 
 $(MSVCRT_DLL): $(MSVCRT_SOURCE)
