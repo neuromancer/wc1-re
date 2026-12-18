@@ -343,5 +343,15 @@ void *ix_dsp_copy(void *destination, const void *source, unsigned int bytes)
 /* Function start: 0x00445164 */
 void ix_dsp_free(void *memory)
 {
+#ifdef SDL_PORT
+    /* The mixer runs on another thread and may be partway through a voice
+       that was just stopped: let it finish before the sample goes. */
+    if ((dwDspFlags & 1) != 0) {
+        EnterCriticalSection(&csMixer);
+        pIxFree(memory);
+        LeaveCriticalSection(&csMixer);
+        return;
+    }
+#endif
     pIxFree(memory);
 }
