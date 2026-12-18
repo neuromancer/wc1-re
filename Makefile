@@ -207,6 +207,7 @@ objects_of = $(patsubst src/%,$(OUT_DIR)/%, \
 # The ix library members enter through their libraries, every other unit as
 # an object.
 LINK_OBJS = $(call objects_of,$(filter-out $(SRCS_IX_LIBRARIES),$(SRCS)))
+IX_CPP_OBJS = $(call objects_of,$(filter src/ix/%.cpp,$(SRCS)))
 
 IX_LZO_LIB = $(OUT_DIR)/ix/lzo.lib
 IX_FILE_LIB = $(OUT_DIR)/ix/file.lib
@@ -322,12 +323,10 @@ $(OUT_DIR)/%.obj: src/%.c $(REFERENCE_HEADERS) Makefile | $(WIBO) $(MSVCRT_DLL)
 	@env INCLUDE='$(MSVC_INC)' $(CC) $(CFLAGS_CORE) $< /Fo$@ \
 		> $(@:.obj=.stdout) || (cat $(@:.obj=.stdout) >&2; exit 1)
 
-# The ix library members are unoptimised; the logger is not. GNU make 3.81
-# takes the first pattern rule that fits, so this one stays above the generic
-# .cpp rule.
+# The ix library members are unoptimised. Only the logger uses the core's flags.
 $(OUT_DIR)/ix/ixlog.obj: CFLAGS_IX = $(CFLAGS_CORE)
 
-$(OUT_DIR)/ix/%.obj: src/ix/%.cpp src/ix/ix.h Makefile | $(WIBO) $(MSVCRT_DLL)
+$(IX_CPP_OBJS): $(OUT_DIR)/ix/%.obj: src/ix/%.cpp src/ix/ix.h Makefile | $(WIBO) $(MSVCRT_DLL)
 	@mkdir -p $(dir $@)
 	@env INCLUDE='$(MSVC_INC)' $(CC) $(CFLAGS_IX) /I src\\ix $< /Fo$@ \
 		> $(@:.obj=.stdout) || (cat $(@:.obj=.stdout) >&2; exit 1)
@@ -797,7 +796,7 @@ MODERN_GUI_CMAKE_OBJECTS = $(shell cygpath -m $(abspath $(MODERN_GUI_GAME_OBJS))
 endif
 MODERN_DEPFILES = \
 	$(MODERN_GAMEPLAY_OBJS:.o=.d) \
-	$(MODERN_IX_OBJS:.o=.d) \
+	$(MODERN_IX_OBJS:.o=.cpp.d) \
 	$(MODERN_BASE_HOST_OBJS:.o=.d) \
 	$(MODERN_GAME_HOST_OBJS:.o=.d) \
 	$(MODERN_LAUNCHER_OBJ:.o=.d) \
@@ -968,6 +967,17 @@ $(MODERN_OUT_DIR)/obj/%.o: src/%.cpp | modern-check-deps
 	$(MODERN_CXX) $(MODERN_CPPFLAGS) -Isrc/ix $(MODERN_CXXFLAGS) \
 		$(MODERN_SECTION_FLAGS) $(MODERN_SANITIZER_FLAGS) \
 		$(MODERN_DEPFLAGS) -c $< -o $@
+
+# Bind ix objects to their listed C++ sources. Old .d files can still name a stray .c.
+$(MODERN_IX_OBJS): $(MODERN_OUT_DIR)/obj/%.o: src/%.cpp Makefile | modern-check-deps
+	@mkdir -p $(dir $@)
+	$(MODERN_CXX) $(MODERN_CPPFLAGS) -Isrc/ix $(MODERN_CXXFLAGS) \
+		$(MODERN_SECTION_FLAGS) $(MODERN_SANITIZER_FLAGS) \
+		$(MODERN_DEPFLAGS) -MF $(@:.o=.cpp.d) -c $< -o $@
+
+# Recompile cached objects that have never produced a C++ dependency file.
+$(filter-out $(patsubst %.cpp.d,%.o,$(wildcard $(MODERN_OUT_DIR)/obj/ix/*.cpp.d)), \
+	$(MODERN_IX_OBJS)): FORCE
 
 $(MODERN_OUT_DIR)/obj/port/audio/originfx.o: src/port/audio/originfx.cpp | modern-check-deps
 	@mkdir -p $(dir $@)
