@@ -1,7 +1,9 @@
 name: Pages
 
 # Publishes the source browser (`make site`) to GitHub Pages on every push to
-# main. The site is static: Doxygen renders the stripped Win32 sources.
+# main, and under play/ the game in the browser (`make modern-web`). Both are
+# static: Doxygen renders the stripped Win32 sources, and the game's page
+# runs the port built to WebAssembly with the player's own game files.
 on:
   push:
     branches:
@@ -43,6 +45,27 @@ jobs:
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: make site
+      - name: Check out the port's co-op (wc1-re-mp)
+        run: |
+          git submodule update --init --depth 1 third_party/wc1-re-mp
+          git -C third_party/wc1-re-mp submodule update --init --depth 1 third_party/nanopb third_party/lobbylink
+      - name: Install Emscripten
+        env:
+          EMSDK_VERSION: 6.0.10
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Keep the browser build's libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out-web/deps
+          key: web-deps-${{ hashFiles('third_party/wc1-re-mp/web/build-innoextract.sh') }}-lzo-2.10
+      - name: Build the game in the browser
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          make -j4 modern-web
+          cp -R out-web/site out/site/html/play
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

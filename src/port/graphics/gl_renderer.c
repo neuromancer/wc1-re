@@ -88,8 +88,15 @@ enum {
     GL_RENDERER_LAYER_UNIT
 };
 
+#ifdef __EMSCRIPTEN__
+/* WebGL 2's GLSL is the same language, with its precisions declared. */
+#define GL_RENDERER_GLSL "#version 300 es\n" \
+    "precision highp float;\nprecision highp int;\nprecision highp sampler2DArray;\n"
+#else
+#define GL_RENDERER_GLSL "#version 150\n"
+#endif
 static const GLchar g_vertexShaderSource[] =
-    "#version 150\n"
+    GL_RENDERER_GLSL
     "in vec2 a_position;\n"
     "in vec2 a_texCoord;\n"
     "in vec4 a_atlasRect;\n"
@@ -114,7 +121,7 @@ static const GLchar g_vertexShaderSource[] =
     "}\n";
 
 static const GLchar g_baseFragmentShaderSource[] =
-    "#version 150\n"
+    GL_RENDERER_GLSL
     "uniform sampler2D u_frame;\n"
     "uniform sampler2D u_palette;\n"
     "in vec2 v_texCoord;\n"
@@ -127,7 +134,7 @@ static const GLchar g_baseFragmentShaderSource[] =
     "}\n";
 
 static const GLchar g_spriteFragmentShaderSource[] =
-    "#version 150\n"
+    GL_RENDERER_GLSL
     "uniform sampler2DArray u_atlas;\n"
     "uniform sampler2D u_palette;\n"
     "uniform sampler2D u_frame;\n"
@@ -188,7 +195,7 @@ static const GLchar g_spriteFragmentShaderSource[] =
 /* The hi-res HUD layer (hires_hud.c) is an index and a coverage byte per
    640x400 pixel. */
 static const GLchar g_overlayFragmentShaderSource[] =
-    "#version 150\n"
+    GL_RENDERER_GLSL
     "uniform sampler2D u_layer;\n"
     "uniform sampler2D u_palette;\n"
     "in vec2 v_texCoord;\n"

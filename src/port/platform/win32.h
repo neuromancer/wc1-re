@@ -161,6 +161,10 @@ int SdlGetAsyncKeyState(int virtualKey);
 void SdlOutputDebugString(const char *text);
 int SdlSetCursorPosition(int x, int y);
 void SdlSleep(DWORD milliseconds);
+#ifdef __EMSCRIPTEN__
+void SdlThreadsSleep(DWORD milliseconds);
+void SdlThreadsPoll(void);
+#endif
 #define GetTickCount SdlGetTicks
 #define GetAsyncKeyState SdlGetAsyncKeyState
 #define OutputDebugString SdlOutputDebugString
