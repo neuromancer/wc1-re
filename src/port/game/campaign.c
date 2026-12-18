@@ -128,9 +128,8 @@ void SdlSetSm2Pilots(PilotRecord *pilots, int fresh)
 
 void SdlSetCampaignShips(void)
 {
-    /* SM2.EXE object records 10 and 14 and its ace names (0x4a63c4, all
-     * "Drakhai"): the only changed flight definitions. Preserve loaded
-     * resources and restore WC1's definitions on exit. */
+    /* SM2.EXE replaces object records 10 and 14 and the ace names (0x4a63c4).
+     * Preserve loaded resources when changing campaigns. */
     static const unsigned char dralthiWeapons[0x47] = {
         6, 26, 0, 0, 0, 61, 0, 0, 26, 0, 0, 0, 62, 0, 0,
         28, 0, 0, 0, 59, 0, 0, 28, 0, 0, 0, 60, 0, 1,
@@ -144,11 +143,14 @@ void SdlSetCampaignShips(void)
          29, 0, 0, 0, 31, 0, 0, 29, 0, 0, 0, 31, 0, 1},
         150, 180, 160, 170, 150, 150, NULL, NULL
     };
-    static unsigned char originalWeapons[0x47];
+    static unsigned char originalDralthiWeapons[sizeof(dralthiWeapons)];
+    static unsigned char originalSnakeirWeapons[sizeof(aObjectTypeData[0].weaponLoadout)];
     static ObjectTypeData originalSpikeri;
     static const char *originalAces[4];
     static int active;
     ObjectTypeData *ship = &aObjectTypeData[OBJECT_TYPE_SPIKERI];
+    ObjectTypeData *dralthi = &aObjectTypeData[OBJECT_TYPE_DRALTHI];
+    ObjectTypeData *snakeir = &aObjectTypeData[OBJECT_TYPE_SNAKEIR];
     unsigned char *animation = ship->animation;
     int sm2 = SdlPlayingSm2();
     int ace;
@@ -157,14 +159,21 @@ void SdlSetCampaignShips(void)
         return;
     if (sm2) {
         originalSpikeri = *ship;
-        memcpy(originalWeapons, aObjectTypeData[OBJECT_TYPE_DRALTHI].weaponLoadout,
-               sizeof(originalWeapons));
+        memcpy(originalDralthiWeapons, dralthi->weaponLoadout,
+               sizeof(originalDralthiWeapons));
+        memcpy(originalSnakeirWeapons, snakeir->weaponLoadout,
+               sizeof(originalSnakeirWeapons));
         memcpy(originalAces, apszKilrathiAceNames, sizeof(originalAces));
     }
     memcpy(ship, sm2 ? &hriss : &originalSpikeri, offsetof(ObjectTypeData, shapeSet));
     ship->animation = animation;
-    memcpy(aObjectTypeData[OBJECT_TYPE_DRALTHI].weaponLoadout,
-           sm2 ? dralthiWeapons : originalWeapons, sizeof(originalWeapons));
+    memcpy(dralthi->weaponLoadout, sm2 ? dralthiWeapons : originalDralthiWeapons,
+           sizeof(originalDralthiWeapons));
+    /* DOS SM2 gives the Snakeir the same weapon mounts as the Fralthi (#69). */
+    memcpy(snakeir->weaponLoadout,
+           sm2 ? aObjectTypeData[OBJECT_TYPE_FRALTHI].weaponLoadout
+               : originalSnakeirWeapons,
+           sizeof(snakeir->weaponLoadout));
     for (ace = 0; ace < 4; ace++)
         apszKilrathiAceNames[ace] = sm2 ? "Drakhai" : originalAces[ace];
     active = sm2;

@@ -308,11 +308,18 @@ void BeginFlight(int campaign, int series, int mission)
         InvalidateVduMode(1);
         entry = nArcadeWave;
     } else {
+        const ObjectTypeData *snakeir = &aObjectTypeData[OBJECT_TYPE_SNAKEIR];
+
         /* As GameFlow: init_mission, LaunchPlayerShip, RunSpaceFlight(-1). */
         Require(init_mission(series, mission) == 0, "initialize mission");
-        /* Campaigns share one process; only SM2 replaces the Spikeri. */
+        /* Campaigns share one process, so their ship definitions must switch too. */
         Require(!strcmp(aObjectTypeData[OBJECT_TYPE_SPIKERI].displayName, "Hriss") ==
                     (campaign == 2), "campaign ship definitions");
+        Require(snakeir->weaponLoadout[0] == (campaign == 2 ? 8 : 0),
+                "campaign Snakeir weapon count");
+        if (campaign == 2)
+            Require(!memcmp(snakeir->weaponLoadout, aObjectTypeData[OBJECT_TYPE_FRALTHI].weaponLoadout,
+                            sizeof(snakeir->weaponLoadout)), "SM2 Snakeir weapon mounts");
         bEscapePressedFlag = 1; /* Skip only the launch animation. */
         LaunchPlayerShip();
         entry = aMissionShips[stCurrentMissionHeader.playerMissionShip].navPoint;
