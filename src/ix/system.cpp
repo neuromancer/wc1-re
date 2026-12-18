@@ -196,6 +196,21 @@ extern "C" void ix_system_delete_sound(IxSound *sound)
 /* Function start: 0x00447610 */
 extern "C" void ix_system_delete_all_sounds(void)
 {
+#ifdef SDL_PORT
+    const bool mixerInitialized = (ix_dsp_get_flags() & 1) != 0;
+
+    if (mixerInitialized)
+        EnterCriticalSection(&csMixer);
+    /* A stopped voice can start a queued sound, so empty the queue first (#61). */
+    while (pQueuedSoundList != 0)
+        ix_system_delete_sound(pQueuedSoundList);
+    while (pPlayingSoundList != 0)
+        ix_system_delete_sound(pPlayingSoundList);
+    while (pIdleSoundList != 0)
+        ix_system_delete_sound(pIdleSoundList);
+    if (mixerInitialized)
+        LeaveCriticalSection(&csMixer);
+#else
     IxSound *sound;
 
     sound = pPlayingSoundList;
@@ -216,6 +231,7 @@ extern "C" void ix_system_delete_all_sounds(void)
         ix_system_delete_sound(sound);
         sound = nextFree;
     }
+#endif
 }
 
 /* Function start: 0x004476B9 */
