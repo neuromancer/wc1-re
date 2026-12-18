@@ -21,6 +21,7 @@
 #include "graphics/hires_hud.h"
 #include "graphics/interpolation.h"
 #include "graphics/video_state.h"
+#include "graphics/text_writer.h"
 #include "input/joystick.h"
 #include "input/pad_controls.h"
 #include "input/rumble.h"
