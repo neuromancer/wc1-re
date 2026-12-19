@@ -2,11 +2,13 @@
 
 #include "video_internal.h"
 
-#include "gl_functions.h"
+#include "sdl2-re/gl_functions.h"
 #include "graphics/screenshot.h"
 
 #include <stddef.h>
 #include <stdlib.h>
+
+static SdlGlFunctions g_gl;
 
 /* The enhanced backend keeps the game framebuffer indexed at 320x200 and
    renders only recorded space objects at output resolution.  All OpenGL
@@ -307,9 +309,8 @@ static GLuint LinkRendererProgram(const GLchar *fragmentSource)
     GLuint program;
     int unit;
 
-    program = SdlLinkGlProgram(
-        g_vertexShaderSource, fragmentSource, attributes,
-        (int)(sizeof(attributes) / sizeof(attributes[0])));
+    program = SdlLinkGlProgram(&g_gl, g_vertexShaderSource, fragmentSource,
+                               attributes, (int)SDL_arraysize(attributes));
     if (program == 0)
         return 0;
     g_gl.UseProgram(program);
@@ -326,7 +327,7 @@ static GLuint CreateRendererTexture(GLenum target, int unit)
     texture = 0;
     g_gl.GenTextures(1, &texture);
     g_gl.ActiveTexture(GL_TEXTURE0 + unit);
-    SdlConfigureGlTexture(target, texture);
+    SdlConfigureGlTexture(&g_gl, target, texture, GL_NEAREST, GL_CLAMP_TO_EDGE);
     return texture;
 }
 
@@ -727,8 +728,8 @@ static int RenderGlFrame(const unsigned char *pixels,
     SDL_GL_GetDrawableSize(g_renderer.window, &drawableWidth, &drawableHeight);
     if (drawableWidth < 1 || drawableHeight < 1)
         return 0;
-    SdlCalculateOutputViewport(drawableWidth, drawableHeight, &viewport.x,
-                               &viewport.y, &viewport.w, &viewport.h);
+    viewport = SdlCalculateOutputViewport(drawableWidth, drawableHeight);
+    viewport.y = drawableHeight - viewport.y - viewport.h;
     /* A screenshot is the picture without its own message. */
     if (SdlScreenshotRequested()) {
         DrawGlFrame(pixels, palette, drawSprites, drawableWidth,
@@ -800,7 +801,7 @@ int SdlGlRendererInitialize(SDL_Window *window)
         return 0;
     }
     if (SDL_GL_MakeCurrent(window, g_renderer.context) != 0 ||
-        !SdlLoadGlFunctions()) {
+        !SdlLoadGlFunctions(&g_gl)) {
         SdlGlRendererShutdown();
         return 0;
     }
@@ -923,7 +924,7 @@ void SdlGlRendererShutdown(void)
     if (g_renderer.context != 0)
         SDL_GL_DeleteContext(g_renderer.context);
     memset(&g_renderer, 0, sizeof(g_renderer));
-    SdlForgetGlFunctions();
+    SdlForgetGlFunctions(&g_gl);
 }
 
 void SdlGlRendererBeginSpaceFrame(const ScreenViewportGeometry *geometry,

@@ -1,6 +1,7 @@
 /* The Win32 threads and events the ix code uses (ix_mixer_thread_proc and
  * hAudioWakeEvent), on SDL threads, mutexes and conditions. */
 #include "wc1sdl.h"
+#include "sdl2-re/sync.h"
 
 enum SdlHandleType {
     SDL_PORT_HANDLE_EVENT,
@@ -9,14 +10,11 @@ enum SdlHandleType {
 
 typedef struct SdlHandle {
     enum SdlHandleType type;
-    SDL_mutex *mutex;
-    SDL_cond *condition;
+    SdlSyncEvent *event;
     SDL_Thread *thread;
     LPTHREAD_START_ROUTINE startRoutine;
     LPVOID parameter;
     DWORD result;
-    BOOL manualReset;
-    BOOL signaled;
     BOOL joined;
 } SdlHandle;
 
@@ -40,11 +38,8 @@ HANDLE CreateEventA(LPVOID security, BOOL manualReset, BOOL initialState,
     if (handle == 0)
         return 0;
     handle->type = SDL_PORT_HANDLE_EVENT;
-    handle->manualReset = manualReset;
-    handle->signaled = initialState;
-    handle->mutex = SDL_CreateMutex();
-    handle->condition = SDL_CreateCond();
-    if (handle->mutex == 0 || handle->condition == 0) {
+    handle->event = SdlCreateSyncEvent(manualReset, initialState);
+    if (handle->event == NULL) {
         CloseHandle(handle);
         return 0;
     }
@@ -85,10 +80,7 @@ BOOL SetEvent(HANDLE eventHandle)
     event = (SdlHandle *)eventHandle;
     if (event->type != SDL_PORT_HANDLE_EVENT)
         return FALSE;
-    SDL_LockMutex(event->mutex);
-    event->signaled = TRUE;
-    SDL_CondBroadcast(event->condition);
-    SDL_UnlockMutex(event->mutex);
+    SdlSignalSyncEvent(event->event);
     return TRUE;
 }
 
@@ -101,9 +93,7 @@ BOOL ResetEvent(HANDLE eventHandle)
     event = (SdlHandle *)eventHandle;
     if (event->type != SDL_PORT_HANDLE_EVENT)
         return FALSE;
-    SDL_LockMutex(event->mutex);
-    event->signaled = FALSE;
-    SDL_UnlockMutex(event->mutex);
+    SdlResetSyncEvent(event->event);
     return TRUE;
 }
 
@@ -123,18 +113,7 @@ DWORD WaitForSingleObject(HANDLE objectHandle, DWORD milliseconds)
         }
         return WAIT_OBJECT_0;
     }
-    SDL_LockMutex(object->mutex);
-    result = 0;
-    while (!object->signaled && result == 0) {
-        if (milliseconds == INFINITE)
-            result = SDL_CondWait(object->condition, object->mutex);
-        else
-            result = SDL_CondWaitTimeout(object->condition, object->mutex,
-                                         milliseconds);
-    }
-    if (result == 0 && !object->manualReset)
-        object->signaled = FALSE;
-    SDL_UnlockMutex(object->mutex);
+    result = SdlWaitSyncEvent(object->event, milliseconds);
     return result == 0 ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
 }
 
@@ -150,10 +129,7 @@ BOOL CloseHandle(HANDLE objectHandle)
         object->joined = TRUE;
         object->thread = 0;
     }
-    if (object->condition != 0)
-        SDL_DestroyCond(object->condition);
-    if (object->mutex != 0)
-        SDL_DestroyMutex(object->mutex);
+    SdlDestroySyncEvent(object->event);
     SDL_free(object);
     return TRUE;
 }

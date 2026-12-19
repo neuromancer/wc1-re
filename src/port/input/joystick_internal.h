@@ -3,20 +3,7 @@
 #ifndef SDL_PORT_JOYSTICK_INTERNAL_H
 #define SDL_PORT_JOYSTICK_INTERNAL_H
 
-#include <SDL.h>
-
-typedef struct SdlJoystickDevice {
-    SDL_GameController *controller;
-    SDL_Joystick *joystick;
-    SDL_JoystickID instanceId;
-    Uint8 hatState;
-    /* A raw joystick's second hat, which only the Custom mode reads. */
-    Uint8 secondHatState;
-    /* Mapped controllers' analog triggers, as pressed buttons: bit 0 LT,
-       bit 1 RT. Polling and events latch them separately. */
-    Uint8 triggersHeld;
-    Uint8 triggersPressed;
-} SdlJoystickDevice;
+#include "sdl2-re/devices.h"
 
 typedef enum SdlJoystickMode {
     SDL_PORT_JOYSTICK_ORIGINAL,
@@ -50,7 +37,6 @@ int SdlPadSource(void);
 int SdlJoystickDebugging(void);
 /* The flight controls apply, in WC1 or SWC, until spaceflight ends. */
 int SdlJoystickInFlight(void);
-Sint16 SdlReadJoystickAxis(const SdlJoystickDevice *device, int axis);
 int SdlReadJoystickTrigger(SdlJoystickDevice *device, int button);
 int SdlReadExtraJoystickAxes(Sint16 *first, Sint16 *second);
 short SdlNormalizeFlightAxis(Sint16 raw);

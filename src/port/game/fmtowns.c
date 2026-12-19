@@ -1,6 +1,7 @@
 /* SDL2 adapter for FM Towns WC.EXP F1.0. Addresses refer to its load image
  * (file offset +0x200). Audio and filename tables come from the user's disc. */
 #include "wc1.h"
+#include "sdl2-re/audio.h"
 
 #define TOWNS_RATE 44100
 #define TOWNS_RING 32768
@@ -294,19 +295,14 @@ int SdlInitializeTownsAudio(void)
         SDL_snprintf(cuePath, sizeof(cuePath), "%s/%s", root, cue);
     if (!TownsReadCue(cuePath))
         fprintf(stderr, "FM Towns CD music unavailable: supply TOWNS.CUE and its referenced image.\n");
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO))
-        return 0;
     SDL_zero(desired);
     desired.freq = TOWNS_RATE;
     desired.format = AUDIO_S16SYS;
     desired.channels = 2;
     desired.samples = 1024;
     desired.callback = TownsMix;
-    townsDevice = SDL_OpenAudioDevice(0, 0, &desired, 0, 0);
-    if (!townsDevice)
-        return 0;
-    SDL_PauseAudioDevice(townsDevice, 0);
-    return 1;
+    townsDevice = SdlOpenAudioOutput(&desired);
+    return townsDevice != 0;
 }
 
 int SdlPlayTownsEffect(int effect, int volume, int pan, int source, int looping)
@@ -520,7 +516,7 @@ void SdlShutdownTownsAudio(void)
     unsigned int index;
     if (!townsDevice)
         return;
-    SDL_CloseAudioDevice(townsDevice);
+    SdlCloseAudioOutput(townsDevice);
     townsDevice = 0;
     TownsStopCd();
     for (index = 0; index < SDL_arraysize(effects); index++) {

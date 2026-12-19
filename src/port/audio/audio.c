@@ -1,4 +1,5 @@
 #include "wc1sdl.h"
+#include "sdl2-re/audio.h"
 
 #define SDL_PORT_AUDIO_RATE 22050U
 #define SDL_PORT_IX_TICK_FRAMES (SDL_PORT_AUDIO_RATE / 15U)
@@ -155,8 +156,6 @@ int SdlStartAudio(SdlAudioMixer mixer, CRITICAL_SECTION *criticalSection,
         return TRUE;
     if (mixer == 0 || criticalSection == 0 || criticalSection->mutex == 0)
         return FALSE;
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
-        return FALSE;
     SDL_zero(desired);
     desired.freq = SDL_PORT_AUDIO_RATE;
     desired.format = AUDIO_S16SYS;
@@ -167,43 +166,45 @@ int SdlStartAudio(SdlAudioMixer mixer, CRITICAL_SECTION *criticalSection,
     g_pAudioCriticalSection = criticalSection;
     g_pAudioTick = tick;
     g_nAudioTickFrames = 0;
-    g_wAudioDevice = SDL_OpenAudioDevice(0, 0, &desired, 0, 0);
-    if (g_wAudioDevice == 0) {
-        g_pAudioMixer = 0;
-        g_pAudioCriticalSection = 0;
-        g_pAudioTick = 0;
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        return FALSE;
-    }
     if (renderAhead) {
         readBlock = readOffset = 0;
         activeBlocks = SDL_PORT_AUDIO_MIN_BLOCKS;
         burstBytes = previousBurstBytes = 0;
         lastReadTick = 0;
         SDL_AtomicSet(&stopMixThread, 0);
-        freeBlocks = SDL_CreateSemaphore(activeBlocks);
+        freeBlocks = SDL_CreateSemaphore(0);
         readyBlocks = SDL_CreateSemaphore(0);
         if (freeBlocks != 0 && readyBlocks != 0)
             mixThread = SDL_CreateThread(SdlRenderAudio, "WC1 mixer", 0);
         if (mixThread == 0)
             SdlStopMixThread();
     }
-    SDL_PauseAudioDevice(g_wAudioDevice, 0);
+    g_wAudioDevice = SdlOpenAudioOutput(&desired);
+    if (g_wAudioDevice == 0) {
+        SdlStopMixThread();
+        g_pAudioMixer = 0;
+        g_pAudioCriticalSection = 0;
+        g_pAudioTick = 0;
+        return FALSE;
+    }
+    /* The shared device starts playing on open. Release the mixer once it succeeds. */
+    if (mixThread != 0) {
+        unsigned int block;
+        for (block = 0; block < SDL_PORT_AUDIO_MIN_BLOCKS; block++)
+            SDL_SemPost(freeBlocks);
+    }
     return TRUE;
 }
 
 void SdlStopAudio(void)
 {
-    if (g_wAudioDevice != 0) {
-        SDL_CloseAudioDevice(g_wAudioDevice);
-        g_wAudioDevice = 0;
-    }
+    SdlCloseAudioOutput(g_wAudioDevice);
+    g_wAudioDevice = 0;
     SdlStopMixThread();
     SdlStopVoice();
     g_pAudioMixer = 0;
     g_pAudioCriticalSection = 0;
     g_pAudioTick = 0;
-    SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
 void SdlStopVoice(void)

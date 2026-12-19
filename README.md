@@ -248,6 +248,11 @@ SDL2 with support for the Logitech Freedom 2.4. On other platforms, install
 the SDL2 development package. The game is written to `out-modern/`.
 `make -j` rebuilds the original `WC1.EXE`.
 
+WC1 and WC2 share SDL input, audio output, graphics helpers and launcher controls
+through the pinned `sdl2-re` submodule. If you already have a checkout, run
+`git submodule update --init sdl2-re` to get the revision WC1 builds against.
+[Shared SDL library](https://github.com/neuromancer/sdl2-re)
+
 Co-op comes from [wc1-re-mp](https://github.com/fireflyk64/wc1-re-mp)
 (BSD 2-Clause), the submodule `third_party/wc1-re-mp`, with `MODERN_NET=1`
 (`make -j modern-gui MODERN_NET=1`), as the releases are built. Without it

@@ -499,9 +499,16 @@ MODERN_GUI_SOURCE_DIR = src/port/launcher
 MODERN_GUI_BUILD_DIR = $(MODERN_OUT_DIR)/slint-gui
 MODERN_GUI_BUILD_TYPE ?= Release
 MODERN_GUI_CMAKE_ARGS ?=
-MODERN_GUI_SRCS = $(wildcard $(MODERN_GUI_SOURCE_DIR)/* translations/*/LC_MESSAGES/*.po \
-	third_party/sc-controller/images/*.svg third_party/sc-controller/images/*/*.svg \
-	third_party/steam-deck/*.svg)
+MODERN_SHARED_SRCS = $(addprefix sdl2-re/src/,audio.c devices.c keys.c sync.c gl_functions.c png.c folders.c viewport.c)
+MODERN_SHARED_OBJS = $(patsubst %.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_SHARED_SRCS))
+MODERN_GUI_SRCS = $(wildcard $(MODERN_GUI_SOURCE_DIR)/* translations/*/LC_MESSAGES/*.po) \
+	src/port/input/pad_bindings.h src/port/input/joystick_calibration.h \
+	sdl2-re/CMakeLists.txt sdl2-re/ui/CMakeLists.txt sdl2-re/packaging/build-launcher.sh \
+	$(MODERN_SHARED_SRCS) $(wildcard sdl2-re/src/*.cpp sdl2-re/include/sdl2-re/*.h) \
+	sdl2-re/ui/launcher_platform.cpp sdl2-re/third_party/stb/stb_image_write.h \
+	$(wildcard sdl2-re/ui/*.slint sdl2-re/ui/*.svg sdl2-re/ui/*.h \
+		sdl2-re/third_party/sc-controller/images/*.svg sdl2-re/third_party/sc-controller/images/*/*.svg \
+		sdl2-re/third_party/steam-deck/*.svg)
 MODERN_EMPTY :=
 MODERN_SPACE := $(MODERN_EMPTY) $(MODERN_EMPTY)
 MODERN_RUN_DIR ?= data/full
@@ -539,7 +546,7 @@ MODERN_LZO_LIBS = $(shell pkg-config --libs lzo2 2>/dev/null)
 # Windows, which needs SDL2main.a to supply a WinMain wrapper.  The port has
 # its own main and calls SDL_SetMainReady() itself, so the rename is only a
 # way to fail the link.
-MODERN_CPPFLAGS = -DSDL_PORT=1 -DSDL_MAIN_HANDLED -Iinclude -Isrc/port \
+MODERN_CPPFLAGS = -DSDL_PORT=1 -DSDL_MAIN_HANDLED -Iinclude -Isrc/port -Isdl2-re/include \
 	$(MODERN_SDL_CFLAGS) \
 	$(MODERN_LZO_CFLAGS) $(addprefix -I,$(MODERN_LZO_INCLUDEDIR))
 SWC_CPPFLAGS = -DSDL_PORT=1 -DSDL_MAIN_HANDLED -Iinclude \
@@ -686,14 +693,11 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/audio/audio.c \
 	src/port/game/dos_intro.c \
 	src/port/input/events.c \
-	src/port/graphics/gl_functions.c \
 	src/port/graphics/gl_renderer.c \
 	src/port/graphics/hires_hud.c \
 	src/port/graphics/interpolation.c \
-	src/port/graphics/png.c \
 	src/port/graphics/screenshot.c \
 	src/port/graphics/text_writer.c \
-	src/port/platform/folders.c \
 	src/port/platform/options.c \
 	src/port/input/gyro.c \
 	src/port/input/joystick.c \
@@ -778,7 +782,7 @@ $(MODERN_NET_FLAG): FORCE
 	@echo $(MODERN_NET) | cmp -s - $@ || echo $(MODERN_NET) > $@
 .PHONY: FORCE
 FORCE:
-MODERN_GAME_HOST_OBJS = \
+MODERN_GAME_HOST_OBJS = $(MODERN_SHARED_OBJS) \
 	$(MODERN_OUT_DIR)/obj/towns_font.o \
 	$(MODERN_OUT_DIR)/obj/hires_cockpit_font.o \
 	$(MODERN_OUT_DIR)/obj/swc_hud_truetype.o \
@@ -789,7 +793,7 @@ MODERN_GAME_HOST_OBJS = \
 MODERN_LAUNCHER_OBJ = $(patsubst src/%.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_LAUNCHER_SRC))
 MODERN_STATIC_GUI_LAUNCHER_OBJ = $(MODERN_OUT_DIR)/obj/port/platform/launcher_gui.o
 MODERN_GUI_GAME_OBJS = $(MODERN_STATIC_GUI_LAUNCHER_OBJ) \
-	$(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) \
+	$(MODERN_BASE_HOST_OBJS) $(filter-out $(MODERN_SHARED_OBJS),$(MODERN_GAME_HOST_OBJS)) \
 	$(MODERN_GAMEPLAY_OBJS) $(MODERN_IX_OBJS)
 MODERN_GUI_CMAKE_OBJECTS = $(abspath $(MODERN_GUI_GAME_OBJS))
 ifneq (,$(filter MINGW% MSYS% CYGWIN%,$(UNAME_S)))
@@ -837,7 +841,8 @@ SLINT_TR_EXTRACTOR ?= slint-tr-extractor
 update-launcher-translations:
 	@mkdir -p $(MODERN_OUT_DIR)
 	$(SLINT_TR_EXTRACTOR) --package-name wc1-re -o $(MODERN_OUT_DIR)/launcher.pot $(MODERN_GUI_SOURCE_DIR)/launcher.slint \
-		$(wildcard $(WC1_MP)/launcher/multiplayer.slint)
+		$(MODERN_GUI_SOURCE_DIR)/controls.slint sdl2-re/ui/controls.slint sdl2-re/ui/calibration.slint \
+		sdl2-re/ui/steamdeck.slint sdl2-re/ui/steamcontroller.slint $(wildcard $(WC1_MP)/launcher/multiplayer.slint)
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/es/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/fr/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
 
@@ -885,10 +890,11 @@ $(MODERN_GUI_TARGET): $(MODERN_GUI_GAME_OBJS) $(MODERN_GUI_SRCS) Makefile | $(SW
 			> $(MODERN_GUI_BUILD_DIR)/moved-cmake-args; \
 		rm -f $(MODERN_GUI_BUILD_DIR)/CMakeCache.txt; \
 	fi
-	$(MODERN_CMAKE) -S $(MODERN_GUI_SOURCE_DIR) \
-		-B $(MODERN_GUI_BUILD_DIR) \
+	CMAKE="$(MODERN_CMAKE)" CMAKE_BUILD_TYPE="$(MODERN_GUI_BUILD_TYPE)" \
+		SDL2_RE_LAUNCHER_SOURCE="$(MODERN_GUI_SOURCE_DIR)" \
+		sdl2-re/packaging/build-launcher.sh "$(MODERN_GUI_BUILD_DIR)" wc1-modern-gui \
+		-DCMAKE_C_COMPILER="$(MODERN_CC)" \
 		-DCMAKE_CXX_COMPILER="$(MODERN_CXX)" \
-		-DCMAKE_BUILD_TYPE=$(MODERN_GUI_BUILD_TYPE) \
 		-DWC1_GAME_OBJECTS="$(subst $(MODERN_SPACE),;,$(MODERN_GUI_CMAKE_OBJECTS))" \
 		-DWC1_GAME_LIBRARIES="$(MODERN_GUI_NET_LIBS)" \
 		-DWC1_MULTIPLAYER=$(if $(filter 1,$(MODERN_NET)),ON,OFF) \
@@ -898,9 +904,6 @@ $(MODERN_GUI_TARGET): $(MODERN_GUI_GAME_OBJS) $(MODERN_GUI_SRCS) Makefile | $(SW
 		$$(cat $(MODERN_GUI_BUILD_DIR)/moved-cmake-args 2>/dev/null) \
 		$(MODERN_GUI_CMAKE_ARGS)
 	@rm -f $(MODERN_GUI_BUILD_DIR)/moved-cmake-args
-	CARGO_PROFILE_RELEASE_LTO=false \
-		$(MODERN_CMAKE) --build $(MODERN_GUI_BUILD_DIR) \
-		--config $(MODERN_GUI_BUILD_TYPE) --target wc1-modern-gui
 	@test -s $@
 
 modern-check-sdl:
@@ -917,6 +920,13 @@ modern-check-deps: modern-check-sdl
 		echo "Install LZO2 development files." >&2; \
 		exit 1; \
 	fi
+
+ifeq (,$(wildcard sdl2-re/CMakeLists.txt))
+modern-check-deps: sdl2-re/CMakeLists.txt
+sdl2-re/%:
+	@echo "The native WC1 port needs sdl2-re. Run 'git submodule update --init sdl2-re'." >&2
+	@exit 1
+endif
 
 $(MODERN_STATIC_GUI_LAUNCHER_OBJ): $(MODERN_LAUNCHER_SRC) Makefile | modern-check-deps
 	@mkdir -p $(dir $@)
@@ -956,6 +966,11 @@ $(MODERN_OUT_DIR)/swc_hud_truetype.c: third_party/anonymouspro/AnonymousPro-Regu
 $(MODERN_OUT_DIR)/obj/swc_hud_truetype.o: $(MODERN_OUT_DIR)/swc_hud_truetype.c | modern-check-deps
 	@mkdir -p $(dir $@)
 	$(MODERN_CC) $(MODERN_CFLAGS) $(MODERN_SANITIZER_FLAGS) -c $< -o $@
+
+$(MODERN_SHARED_OBJS): $(MODERN_OUT_DIR)/obj/%.o: %.c | modern-check-deps
+	@mkdir -p $(dir $@)
+	$(MODERN_CC) $(MODERN_CPPFLAGS) $(MODERN_CFLAGS) $(MODERN_SECTION_FLAGS) \
+		$(MODERN_SANITIZER_FLAGS) $(MODERN_DEPFLAGS) -c $< -o $@
 
 $(MODERN_OUT_DIR)/obj/%.o: src/%.c | modern-check-deps
 	@mkdir -p $(dir $@)

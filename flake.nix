@@ -47,6 +47,8 @@
           runHook preInstall
           mkdir -p $out/_deps
           cp -r build/_deps/*-src $out/_deps/
+          # Keep the directory name in the pinned fixed-output archive.
+          mv "$out/_deps/nfd-src" "$out/_deps/nativefiledialogextended-src"
           find $out/_deps -name .git -prune -exec rm -rf {} +
           cp -r vendor $out/vendor
           sed 's|directory = "vendor"|directory = "@vendor@"|' cargo-config.toml > $out/cargo-config.toml
@@ -94,8 +96,10 @@
             # Pre-populate the FetchContent sources and tell CMake not to fetch.
             # CMake reads CMAKE_TOOLCHAIN_FILE from the environment, which lets
             # us set the cache variable without changing the Makefile.
-            mkdir -p out-modern/slint-gui/_deps
-            cp -r --no-preserve=mode ${guiDeps}/_deps/. out-modern/slint-gui/_deps/
+            deps=out-modern/slint-gui/_deps
+            mkdir -p "$deps"
+            cp -r --no-preserve=mode ${guiDeps}/_deps/. "$deps/"
+            mv "$deps/nativefiledialogextended-src" "$deps/nfd-src"
             echo 'set(FETCHCONTENT_FULLY_DISCONNECTED ON CACHE BOOL "" FORCE)' > $TMPDIR/offline.cmake
             export CMAKE_TOOLCHAIN_FILE=$TMPDIR/offline.cmake
 

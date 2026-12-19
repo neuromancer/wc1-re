@@ -377,6 +377,26 @@ msgctxt "LauncherWindow"
 msgid "Show controls…"
 msgstr "Ver controles…"
 
+#: sdl2-re/ui/controls.slint:515
+msgctxt "ControlsView"
+msgid "Left Shift"
+msgstr "Mayús izquierda"
+
+#: sdl2-re/ui/controls.slint:516
+msgctxt "ControlsView"
+msgid "Keypad +"
+msgstr "+ del teclado numérico"
+
+#: sdl2-re/ui/controls.slint:517
+msgctxt "ControlsView"
+msgid "Keypad −"
+msgstr "− del teclado numérico"
+
+#: sdl2-re/ui/controls.slint:518
+msgctxt "ControlsView"
+msgid "Keypad 5"
+msgstr "5 del teclado numérico"
+
 #: src/port/launcher/controls.slint:178
 msgctxt "ControlsView"
 msgid "Super Wing Commander controls"
@@ -1371,10 +1391,15 @@ msgctxt "CalibrationView"
 msgid "Dead zone"
 msgstr "Zona muerta"
 
-#: src/port/launcher/calibration.slint:256
+#: sdl2-re/ui/calibration.slint:276
 msgctxt "CalibrationView"
-msgid "The stick does nothing inside the shaded area. Turn auto fire off if your stick has it. Calibration applies to WC1; the dead zone to both games."
-msgstr "Dentro de la zona sombreada la palanca no hace nada. Desactiva el disparo automático si tu mando lo tiene. La calibración se aplica a WC1; la zona muerta, a los dos juegos."
+msgid "The stick does nothing inside the shaded area. Turn auto fire off if your stick has it."
+msgstr "Dentro de la zona sombreada la palanca no hace nada. Desactiva el disparo automático si tu mando lo tiene."
+
+#: src/port/launcher/launcher.slint:884
+msgctxt "CalibrationView"
+msgid "Calibration applies to WC1. The dead zone applies to both games."
+msgstr "La calibración se aplica a WC1. La zona muerta se aplica a ambos juegos."
 
 #: src/port/launcher/calibration.slint:268
 msgctxt "CalibrationView"

@@ -3,6 +3,8 @@
 #include "launcher_config.h"
 #include "launcher_joystick.h"
 #include "launcher_paths.h"
+#include "sdl2-re/joystick.h"
+#include "sdl2-re/launcher_platform.h"
 #include "wc1_logo.h"
 #include "../input/pad_bindings.h"
 #include "../platform/options.h"
@@ -11,7 +13,6 @@
 #endif
 
 #include <SDL.h>
-#include <nfd.h>
 #include <slint.h>
 
 #include <algorithm>
@@ -34,6 +35,10 @@ namespace {
 namespace fs = std::filesystem;
 
 using namespace wc1_launcher;
+using sdl2re::AxisKind;
+using sdl2re::JoystickReader;
+using sdl2re::JoystickPosition;
+using sdl2re::PadSnapshot;
 
 #ifndef WC1_MULTIPLAYER
 // Without co-op the launcher has no Multiplayer tab, and every launch flies
@@ -165,32 +170,16 @@ void report_picker_error(LauncherWindow &window, LauncherMessage message,
 
 /* The folder the player picks, starting from the current one; empty when
  * the player cancels or the picker fails, which it reports. */
-std::string pick_folder(LauncherWindow &window, const std::string &currentDirectory)
+std::string pick_folder(LauncherWindow &window, sdl2re::FolderPicker &picker,
+                        const std::string &currentDirectory)
 {
-    std::string defaultDirectory;
-    std::error_code error;
-
-    if (!currentDirectory.empty()) {
-        const fs::path candidate = path_from_utf8(currentDirectory);
-        if (fs::is_directory(candidate, error)) {
-            const fs::path absolute = fs::absolute(candidate, error);
-            if (!error)
-                defaultDirectory = path_to_utf8(absolute);
-        }
-    }
-    nfdu8char_t *selectedDirectory = nullptr;
-    const nfdresult_t result = NFD_PickFolderU8(
-        &selectedDirectory,
-        defaultDirectory.empty() ? nullptr : defaultDirectory.c_str());
-    if (result == NFD_CANCEL)
-        return {};
-    if (result != NFD_OKAY || selectedDirectory == nullptr) {
-        report_picker_error(window, LauncherMessage::PickerFailed, NFD_GetError());
-        return {};
-    }
-    const std::string selection(selectedDirectory);
-    NFD_FreePathU8(selectedDirectory);
-    return selection;
+    const auto selection = picker.pick(path_from_utf8(currentDirectory));
+    if (selection.status == sdl2re::FolderStatus::Selected)
+        return path_to_utf8(selection.directory);
+    if (selection.status != sdl2re::FolderStatus::Cancelled)
+        report_picker_error(window, selection.status == sdl2re::FolderStatus::InitFailed
+            ? LauncherMessage::PickerInitFailed : LauncherMessage::PickerFailed, selection.error.c_str());
+    return {};
 }
 
 /* What the ROM folder holds, for the MT-32 line under the music choice. */
@@ -205,10 +194,10 @@ void refresh_mt32_roms(LauncherWindow &window, const std::string &roms,
     window.set_mt32_detail(slint::SharedString(detail));
 }
 
-void browse_for_game_directory(LauncherWindow &window,
+void browse_for_game_directory(LauncherWindow &window, sdl2re::FolderPicker &picker,
                                std::vector<GameInstallation> &installations)
 {
-    const std::string selection = pick_folder(window, std::string(window.get_game_directory()));
+    const std::string selection = pick_folder(window, picker, std::string(window.get_game_directory()));
     if (selection.empty())
         return;
     // A Steam or GOG copy keeps GAMEDAT in Kilrathi_Saga or DOS, below the
@@ -755,37 +744,6 @@ std::string pad_bindings(const LauncherWindow &window)
     return text;
 }
 
-#ifdef __linux__
-/* Under Gamescope the launcher fills the output, or the cursor misses its
-   buttons (issue #30). */
-bool running_under_gamescope()
-{
-    const char *desktop = std::getenv("XDG_CURRENT_DESKTOP");
-
-    return std::getenv("GAMESCOPE_WAYLAND_DISPLAY") != nullptr ||
-           (desktop != nullptr && std::string_view(desktop) == "gamescope");
-}
-
-/* Fits the launcher to the output, as the Steam Deck's own scale is too
-   large, unless SLINT_SCALE_FACTOR is set. */
-void fit_scale_to_output()
-{
-    constexpr double pageWidth = 800.0;
-    constexpr double pageHeight = 660.0;
-    SDL_DisplayMode mode;
-
-    if (std::getenv("SLINT_SCALE_FACTOR") != nullptr || SDL_InitSubSystem(SDL_INIT_VIDEO) != 0)
-        return;
-    if (SDL_GetDesktopDisplayMode(0, &mode) == 0 && mode.w > 0 && mode.h > 0) {
-        const double scale = std::clamp(std::min(mode.w / pageWidth, mode.h / pageHeight), 0.5, 4.0);
-        char text[16];
-
-        std::snprintf(text, sizeof(text), "%.2f", std::floor(scale * 20.0) / 20.0);
-        setenv("SLINT_SCALE_FACTOR", text, 0);
-    }
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);
-}
-#endif
 
 int dead_zone_percent(float value)
 {
@@ -1157,7 +1115,6 @@ void SdlSaveLauncherFlightFps(int halves)
 int SdlRunLauncherGui(SdlLauncherOptions *options)
 {
     bool accepted;
-    bool pickerInitialized;
 
     if (options == nullptr)
         return SDL_LAUNCHER_ERROR;
@@ -1179,16 +1136,10 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         initialDirectory = error ? "." : path_to_utf8(currentDirectory);
     }
 
-#ifdef __linux__
-    const bool gamescope = running_under_gamescope();
-    if (gamescope)
-        fit_scale_to_output();
-#endif
+    const bool gamescope = sdl2re::fitLauncherToGamescope(800, 660);
     auto window = LauncherWindow::create();
-#ifdef __linux__
     if (gamescope)
         window->window().set_fullscreen(true);
-#endif
     // The keyboard and mouse tab takes the saved bindings when it first opens.
     bool controlsReady = false;
     // The calibration page and the Joystick tab read joysticks only while
@@ -1211,7 +1162,6 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     };
     LauncherMultiplayer multiplayer(window);
     accepted = false;
-    pickerInitialized = false;
     window->set_title_artwork(slint::Image::load_from_data(
         wc1_launcher_artwork::kWingCommanderLogoPng, "png"));
     window->set_game_directory(slint::SharedString(initialDirectory));
@@ -1356,38 +1306,20 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
     });
 
     window->show();
-    /* NFD_Init records Cocoa's activation policy. Initialize it from the
-     * callbacks, after winit launches NSApplication, so NFD_Quit cannot restore
-     * the temporary pre-launch Prohibited policy before SDL takes over. */
-    const auto start_picker = [&window, &pickerInitialized]() {
-        if (pickerInitialized)
-            return true;
-        if (NFD_Init() != NFD_OKAY) {
-            report_picker_error(*window, LauncherMessage::PickerInitFailed, NFD_GetError());
-            return false;
-        }
-        pickerInitialized = true;
-        return true;
-    };
-    window->on_mt32_browse_requested([&window, &mt32Roms, &mt32Model, start_picker]() {
-        if (!start_picker())
-            return;
-        const std::string selection = pick_folder(*window, mt32Roms);
+    sdl2re::FolderPicker picker;
+    window->on_mt32_browse_requested([&window, &mt32Roms, &mt32Model, &picker]() {
+        const std::string selection = pick_folder(*window, picker, mt32Roms);
         if (selection.empty() || selection.size() >= SDL_LAUNCHER_DIRECTORY_CAPACITY)
             return;
         mt32Roms = selection;
         refresh_mt32_roms(*window, mt32Roms, mt32Model);
     });
-    window->on_browse_requested([&window, &installations, stop_calibration, start_picker]() {
-        if (!start_picker())
-            return;
-        browse_for_game_directory(*window, installations);
+    window->on_browse_requested([&window, &installations, stop_calibration, &picker]() {
+        browse_for_game_directory(*window, picker, installations);
         stop_calibration();
     });
     slint::run_event_loop();
     multiplayer.close(accepted);
-    if (pickerInitialized)
-        NFD_Quit();
     stop_joysticks();
     window->hide();
     if (!accepted)

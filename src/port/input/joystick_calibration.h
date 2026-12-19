@@ -5,8 +5,6 @@
 #ifndef SDL_PORT_JOYSTICK_CALIBRATION_H
 #define SDL_PORT_JOYSTICK_CALIBRATION_H
 
-#include <SDL.h>
-
 #define SDL_JOYSTICK_CALIBRATION_FILE "j.cal"
 #define SDL_JOYSTICK_CALIBRATION_WORDS 7
 /* LoadJoystickCalibrationFile's range: the steps on each side. */
@@ -27,24 +25,6 @@ typedef struct SdlJoystickAxis {
     int minimum;
     int maximum;
 } SdlJoystickAxis;
-
-/* Device preference for the game's two joystick slots: gamepads and flight
- * sticks first, so a throttle or pedals resting off centre never steer. */
-#define SDL_JOYSTICK_PREFERENCES 3
-
-static inline int SdlJoystickPreference(int deviceIndex)
-{
-    switch (SDL_JoystickGetDeviceType(deviceIndex)) {
-    case SDL_JOYSTICK_TYPE_GAMECONTROLLER:
-    case SDL_JOYSTICK_TYPE_FLIGHT_STICK:
-    case SDL_JOYSTICK_TYPE_ARCADE_STICK:
-        return 0;
-    case SDL_JOYSTICK_TYPE_UNKNOWN:
-        return SDL_IsGameController(deviceIndex) ? 0 : 1;
-    default:
-        return 2;
-    }
-}
 
 /* LoadJoystickCalibrationFile without j.cal: the centre of SDL's range and
  * nine steps of (centre - 10) / 9 on both sides. */

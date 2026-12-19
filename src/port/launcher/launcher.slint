@@ -10,8 +10,16 @@ import {
     VerticalBox
 } from "std-widgets.slint";
 import { ControlsView, InputBinding, InputRow, PadControl, PadDevice } from "controls.slint";
-import { CalibrationView, CalibrationStep, CalibrationMessage, StickView, DeadZoneText } from "calibration.slint";
-export { DeadZoneText, PadControl, CalibrationStep, CalibrationMessage, StickView }
+import { CalibrationView, CalibrationStep, CalibrationMessage, StickView } from "@sdl2-re/calibration.slint";
+export { PadControl, CalibrationStep, CalibrationMessage, StickView }
+
+export global DeadZoneText {
+    public pure function describe(percent: int) -> string {
+        if percent == 22 { return @tr("{}% (original)", percent); }
+        return @tr("{}%", percent);
+    }
+}
+
 // Lines that end in "// multiplayer" are left out of a build without co-op
 // (CMakeLists.txt).
 import { Multiplayer, MultiplayerTab, RoomSeat, HallNotice } from "../../../third_party/wc1-re-mp/launcher/multiplayer.slint"; // multiplayer
@@ -181,10 +189,10 @@ export component LauncherWindow inherits Window {
 
     // The keyboard and mouse tab (controls.slint) and its bindings.
     in property <bool> apple-keys;
-    out property <[InputRow]> keyboard-rows: keys-view.keyboard-rows;
+    out property <[InputRow]> keyboard-rows: keys-view.wc1-rows;
     out property <[InputRow]> swc-rows: keys-view.swc-rows;
-    in-out property <[[InputBinding]]> keyboard-bindings <=> keys-view.keyboard-bindings;
-    in-out property <[[InputBinding]]> swc-bindings <=> keys-view.swc-bindings;
+    in-out property <[[InputBinding]]> keyboard-bindings;
+    in-out property <[[InputBinding]]> swc-bindings;
     out property <int> max-bindings: keys-view.max-bindings;
     callback binding-changed <=> keys-view.binding-changed;
     callback binding-removed <=> keys-view.binding-removed;
@@ -758,6 +766,7 @@ export component LauncherWindow inherits Window {
                                 height: 100%;
                                 visible: root.controls-available;
                                 page: 1;
+                                keyboard-bindings: root.controls-game == 1 ? root.swc-bindings : root.keyboard-bindings;
                                 game: root.controls-game;
                                 apple-keys: root.apple-keys;
                             }
@@ -869,6 +878,12 @@ export component LauncherWindow inherits Window {
             calibrated: root.calibration-stored;
             message: root.calibration-message;
             message-detail: root.calibration-message-detail;
+            saved-message: @tr("CalibrationView" => "Calibration saved in GAMEDAT/j.cal.");
+            position-label: @tr("CalibrationView" => "The game reads X {} and Y {}, from −9 to 9.",
+                root.calibration-stick.step-x, root.calibration-stick.step-y) + " "
+                + @tr("CalibrationView" => "Calibration applies to WC1. The dead zone applies to both games.");
+            maximum-dead-zone: 33;
+            dead-zone-label: DeadZoneText.describe(Math.round(root.joystick-dead-zone));
             dead-zone <=> root.joystick-dead-zone;
         }
     }

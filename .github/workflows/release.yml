@@ -92,8 +92,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Check out the port's co-op (wc1-re-mp)
-        run: git submodule update --init --recursive --depth 1 third_party/wc1-re-mp
+      - name: Check out the shared SDL port and multiplayer code
+        run: git submodule update --init --recursive --depth 1 sdl2-re third_party/wc1-re-mp
       - name: Install Linux dependencies
         if: matrix.platform == 'linux'
         run: |
@@ -235,8 +235,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Check out the port's co-op (wc1-re-mp)
-        run: git submodule update --init --recursive --depth 1 third_party/wc1-re-mp
+      - name: Check out the shared SDL port and multiplayer code
+        run: git submodule update --init --recursive --depth 1 sdl2-re third_party/wc1-re-mp
       - name: Install MSYS2 Clang and dependencies
         uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2.32.0
         with:
@@ -255,7 +255,7 @@ jobs:
             mingw-w64-clang-x86_64-rust
       - name: Build SDL2
         shell: msys2 {0}
-        run: packaging/build-windows-deps.sh
+        run: sdl2-re/packaging/build-sdl2.sh "$MINGW_PREFIX"
       - name: Install NSIS packaging tools
         shell: pwsh
         run: |

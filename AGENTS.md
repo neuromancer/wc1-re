@@ -81,7 +81,8 @@ An `SDL_PORT` block follows the format of the file around it. The files share:
 ## The SDL2 port
 
 Port code lives in `src/port/`, one directory per job, on the model of ScummVM's
-structure. Port files may be split, merged and moved freely.
+structure. The `sdl2-re` submodule supplies the SDL platform services and Slint
+widgets shared with WC2. Port files may be split, merged and moved freely.
 
 | Directory | Owns |
 | --- | --- |

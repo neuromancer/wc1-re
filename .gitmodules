@@ -12,3 +12,7 @@
 	url = https://github.com/fireflyk64/wc1-re-mp.git
 	branch = main
 	shallow = true
+[submodule "sdl2-re"]
+	path = sdl2-re
+	url = https://github.com/neuromancer/sdl2-re
+	branch = main

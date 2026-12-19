@@ -97,16 +97,13 @@ int SdlInitializeVideo(SDL_Window *window)
 
 static int SdlComputeFrameDestRect(SDL_Rect *dest)
 {
-    int bottom;
     int height;
     int width;
 
     if (SDL_GetRendererOutputSize(g_pSdlRenderer, &width, &height) != 0 ||
         width < 1 || height < 1)
         return 0;
-    SdlCalculateOutputViewport(width, height, &dest->x, &bottom, &dest->w,
-                                  &dest->h);
-    dest->y = height - bottom - dest->h;
+    *dest = SdlCalculateOutputViewport(width, height);
     return 1;
 }
 

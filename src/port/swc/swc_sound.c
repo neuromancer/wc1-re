@@ -2,6 +2,7 @@
  * Four voices share the snd bank for effects and inflight speech. One device
  * also mixes QuickTime music and the current movie/carrier PCM stream. */
 #include "wc1.h"
+#include "sdl2-re/audio.h"
 #include "swc.h"
 #include "threedo.h"
 
@@ -18,7 +19,6 @@ typedef struct SwcSoundChannel {
 static SwcSound swcSounds[501];
 static SwcSoundChannel swcSoundChannels[4];
 SDL_AudioDeviceID swcAudioDevice;
-static int swcSoundInitialized;
 static SwcBuffer swcPcm;
 static uint64_t swcPcmPosition; /* 32.32 mono sample position. */
 static uint64_t swcPcmStep;
@@ -91,8 +91,7 @@ void SdlFreeSwcSound(void)
 {
     size_t sound;
 
-    if (swcAudioDevice != 0)
-        SDL_CloseAudioDevice(swcAudioDevice);
+    SdlCloseAudioOutput(swcAudioDevice);
     swcAudioDevice = 0;
     SdlFreeSwcMusic();
     SDL_free(swcPcm.data);
@@ -104,9 +103,6 @@ void SdlFreeSwcSound(void)
         SDL_zero(swcSounds[sound]);
     }
     SDL_zero(swcSoundChannels);
-    if (swcSoundInitialized)
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    swcSoundInitialized = 0;
 }
 
 /* The Mac's snd IDs number the 3DO soundbank's effects: fx.0-50 from 1,
@@ -246,22 +242,15 @@ int SdlInitSwcSound(const char *resourceFork)
     swcSounds[12].loopEnd = 0x32f5;
 audio:
     result = 0;
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
-        goto unavailable;
-    swcSoundInitialized = 1;
     SDL_zero(desired);
     desired.freq = 48000;
     desired.format = AUDIO_F32SYS;
     desired.channels = 2;
     desired.samples = 512;
     desired.callback = SwcMixSound;
-    swcAudioDevice = SDL_OpenAudioDevice(NULL, 0, &desired, NULL, 0);
+    swcAudioDevice = SdlOpenAudioOutput(&desired);
     if (swcAudioDevice == 0)
-        goto unavailable;
-    SDL_PauseAudioDevice(swcAudioDevice, 0);
-    goto done;
-unavailable:
-    fprintf(stderr, "SWC audio unavailable: %s\n", SDL_GetError());
+        fprintf(stderr, "SWC audio unavailable: %s\n", SDL_GetError());
 done:
     SDL_free(resource.data);
     SwcCMClose(&cmf);

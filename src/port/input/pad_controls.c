@@ -199,50 +199,12 @@ int SdlPadDeviceControl(const SdlJoystickDevice *device, int control)
  * button or trigger, or another joystick's button or hat direction. */
 static int SdlPadControlHeld(SdlJoystickDevice *device, int control)
 {
-    static const SDL_GameControllerButton buttons[SDL_PAD_BUTTONS] = {
-        SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
-        SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
-        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
-        SDL_CONTROLLER_BUTTON_INVALID, SDL_CONTROLLER_BUTTON_INVALID,
-        SDL_CONTROLLER_BUTTON_BACK, SDL_CONTROLLER_BUTTON_START,
-        SDL_CONTROLLER_BUTTON_LEFTSTICK, SDL_CONTROLLER_BUTTON_RIGHTSTICK,
-        SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
-        SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT
-    };
-    static const Uint8 hatDirections[4] = {
-        SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT
-    };
-
-    int index;
-    int source;
-
-    if (device->joystick == 0 || !SdlPadControlTakesButton(control) ||
-        !SdlPadDeviceControl(device, control))
+    if (!SdlPadDeviceControl(device, control))
         return 0;
-    if (device->controller != 0) {
-        if (control == SDL_PAD_LEFT_TRIGGER || control == SDL_PAD_RIGHT_TRIGGER)
-            return SdlReadJoystickTrigger(device, control == SDL_PAD_RIGHT_TRIGGER ? 0 : 1);
-        source = SdlPadSource();
-        if ((source == SDL_PAD_SOURCE_STEAM_DECK || source == SDL_PAD_SOURCE_STEAM_CONTROLLER) &&
-            control >= SDL_PAD_DPAD_UP) {
-            for (index = 0; index < 4; index++) {
-                if (SdlPresetPaddleControl(source, index) == control &&
-                    SDL_GameControllerGetButton(device->controller,
-                        (SDL_GameControllerButton)(SDL_CONTROLLER_BUTTON_PADDLE1 + index)))
-                    return 1;
-            }
-        }
-        return SDL_GameControllerGetButton(device->controller, buttons[control]) != 0;
-    }
-    if (control >= SDL_PAD_STICK_HAT) {
-        index = (control - SDL_PAD_STICK_HAT) / 4;
-        return index < SDL_JoystickNumHats(device->joystick) &&
-            (SDL_JoystickGetHat(device->joystick, index) &
-             hatDirections[(control - SDL_PAD_STICK_HAT) % 4]) != 0;
-    }
-    index = control - SDL_PAD_STICK_BUTTON;
-    return index < SDL_JoystickNumButtons(device->joystick) &&
-        SDL_JoystickGetButton(device->joystick, index) != 0;
+    if (device->controller != NULL &&
+        (control == SDL_PAD_LEFT_TRIGGER || control == SDL_PAD_RIGHT_TRIGGER))
+        return SdlReadJoystickTrigger(device, control == SDL_PAD_RIGHT_TRIGGER ? 0 : 1);
+    return SdlJoystickControlHeld(device, control, SdlPadSource());
 }
 
 /* Whether a button bound to a function (for a key, the action) is held. */

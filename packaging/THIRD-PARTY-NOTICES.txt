@@ -3,6 +3,8 @@ Bundled runtime components
 
 The SDL2 release packages may include these components:
 
+- sdl2-re, under GPL-3.0, supplies shared SDL services and launcher widgets.
+  https://github.com/neuromancer/sdl2-re
 - SDL 2, under the zlib license: https://www.libsdl.org/
   The macOS build includes wc1-re's joystick detection fix for the Logitech Freedom 2.4.
 - LZO 2, under GPL-2.0-or-later: https://www.oberhumer.com/opensource/lzo/
@@ -86,7 +88,7 @@ https://partner.steamgames.com/doc/steamhardware/steamdeck/svg
 https://shared.akamai.steamstatic.com/community_assets/images/steamworks_docs/english/steamdeckSVG.zip
 
 Downloaded on 2026-11-18; the original vectors are preserved in the source
-tree under third_party/steam-deck. The source page and archive do not specify
+tree under sdl2-re/third_party/steam-deck. The source page and archive do not specify
 a named open-source license. These images are not licensed under the code's
 GPL terms or the SC Controller artwork's CC0 terms. Steam Deck is a trademark
 of Valve Corporation. WC1-specific labels and highlights are added by this
