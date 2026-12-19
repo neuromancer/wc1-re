@@ -1110,8 +1110,7 @@ void DrawNavTextLine(unsigned char alignment, unsigned short colour,
     pCurTextContext->textCursor =
         pCurTextContext->text;
 #ifdef SDL_PORT
-    FormatTextTokens((void (__stdcall *)(int))AppendTextCharacter,
-                     format, &arguments);
+    FormatTextTokens(SdlAppendTextCharacter, format, &arguments);
 #else
     FormatTextTokens((void (__stdcall *)(int))AppendTextCharacter,
                      format, arguments);
