@@ -9,9 +9,10 @@ import {
     TabWidget,
     VerticalBox
 } from "std-widgets.slint";
+import { HotasView, HotasRow } from "hotas.slint";
 import { ControlsView, InputBinding, InputRow, PadControl, PadDevice } from "controls.slint";
 import { CalibrationView, CalibrationStep, CalibrationMessage, StickView } from "@sdl2-re/calibration.slint";
-export { PadControl, CalibrationStep, CalibrationMessage, StickView }
+export { HotasRow, PadControl, CalibrationStep, CalibrationMessage, StickView }
 
 export global DeadZoneText {
     public pure function describe(percent: int) -> string {
@@ -227,7 +228,17 @@ export component LauncherWindow inherits Window {
     pad-pressed(control) => {
         pad-view.press-control(control);
     }
-    property <bool> pad-live: root.page == 0 && root.settings-tab == 2;
+    property <bool> hotas-mode: root.joystick-mode-index == 6 && !root.swc-demo;
+    property <bool> hotas-live: root.page == 0 && root.settings-tab == 2 && root.hotas-mode;
+    changed hotas-live => { root.hotas-live-changed(root.hotas-live); }
+    callback hotas-live-changed(bool);
+    callback hotas-assign <=> hotas-view.assign;
+    callback hotas-clear <=> hotas-view.clear-binding;
+    callback hotas-cancel <=> hotas-view.cancel;
+    in property <[HotasRow]> hotas-rows;
+    in property <int> hotas-learning: -1;
+    in property <int> hotas-devices;
+    property <bool> pad-live: root.page == 0 && root.settings-tab == 2 && !root.hotas-mode;
     changed pad-live => {
         root.pad-live-changed(root.pad-live);
     }
@@ -596,15 +607,21 @@ export component LauncherWindow inherits Window {
 
                             ComboBox {
                                 horizontal-stretch: 3;
+                                // Keep the saved mode IDs when showing HOTAS next to Custom.
+                                property <[int]> mode-ids: [0, 1, 2, 3, 6, 4, 5];
                                 model: [
                                     @tr("Original — two axes / two buttons"),
                                     @tr("WCAT — four buttons / two axes"),
                                     @tr("WCAT — four buttons / four axes"),
                                     @tr("Custom — your own bindings"),
+                                    @tr("HOTAS — multiple devices (WC1)"),
                                     @tr("Steam Deck / Steam Controller 2"),
                                     @tr("Steam Controller (2015)")
                                 ];
-                                current-index <=> root.joystick-mode-index;
+                                current-index: root.joystick-mode-index == 6 ? 4
+                                    : root.joystick-mode-index >= 4 ? root.joystick-mode-index + 1
+                                    : root.joystick-mode-index;
+                                selected(_) => { root.joystick-mode-index = self.mode-ids[self.current-index]; }
                             }
 
                             Rectangle { width: 6px; }
@@ -643,7 +660,7 @@ export component LauncherWindow inherits Window {
                                     @tr("Steam Controller (2015)")];
                                 current-index <=> root.joystick-source-index;
                             }
-                            if root.joystick-mode-index >= 4 && !root.swc-demo: Text {
+                            if (root.joystick-mode-index == 4 || root.joystick-mode-index == 5) && !root.swc-demo: Text {
                                 horizontal-stretch: 2;
                                 text: root.joystick-mode-index == 4 ? @tr("Left: roll + speed · Right: yaw + pitch")
                                     : @tr("Stick: roll + speed · Right pad: yaw + pitch");
@@ -703,7 +720,7 @@ export component LauncherWindow inherits Window {
 
                             Button {
                                 text: @tr("Calibrate…");
-                                enabled: root.calibration-available;
+                                enabled: root.calibration-available && !root.hotas-mode;
                                 clicked => {
                                     root.calibration-requested();
                                 }
@@ -721,7 +738,7 @@ export component LauncherWindow inherits Window {
                                 y: 0px;
                                 width: 100%;
                                 height: 100%;
-                                visible: root.controls-available;
+                                visible: root.controls-available && !root.hotas-mode;
                                 page: 0;
                                 game: root.controls-game;
                                 joystick-mode: root.joystick-mode-index;
@@ -738,7 +755,15 @@ export component LauncherWindow inherits Window {
                                 keyboard-bindings: keys-view.keyboard-bindings;
                             }
 
-                            if !root.controls-available: Text {
+                            hotas-view := HotasView {
+                                visible: root.hotas-mode;
+                                rows: root.hotas-rows;
+                                key-rows: root.keyboard-rows;
+                                learning: root.hotas-learning;
+                                devices: root.hotas-devices;
+                            }
+
+                            if !root.controls-available && !root.hotas-mode: Text {
                                 x: 0px;
                                 y: 0px;
                                 width: 100%;

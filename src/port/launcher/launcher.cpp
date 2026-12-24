@@ -1,6 +1,7 @@
 #include "launcher.h"
 #include "launcher_api.h"
 #include "launcher_config.h"
+#include "launcher_hotas.h"
 #include "launcher_joystick.h"
 #include "launcher_paths.h"
 #include "sdl2-re/joystick.h"
@@ -1149,6 +1150,7 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         if (calibration)
             calibration->hide();
     };
+    HotasSession hotas(window, options->hotas);
     PadSession pad(window);
     window->on_pad_live_changed([&pad](bool live) {
         if (live)
@@ -1156,7 +1158,8 @@ int SdlRunLauncherGui(SdlLauncherOptions *options)
         else
             pad.hide();
     });
-    const auto stop_joysticks = [&pad, stop_calibration]() {
+    const auto stop_joysticks = [&pad, &hotas, stop_calibration]() {
+        hotas.hide();
         stop_calibration();
         pad.hide();
     };

@@ -27,6 +27,8 @@ add_library(wc1-slint-gui STATIC
     launcher.cpp
     launcher_config.cpp
     launcher_config.h
+    launcher_hotas.cpp
+    launcher_hotas.h
     launcher_joystick.cpp
     launcher_joystick.h
     launcher_paths.cpp

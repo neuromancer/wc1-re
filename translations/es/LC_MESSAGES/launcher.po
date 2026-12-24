@@ -2179,3 +2179,118 @@ msgstr "Tu partida empieza cuando el anfitrión inicia la suya."
 msgctxt "ChatInput"
 msgid "Send"
 msgstr "Enviar"
+
+#: src/port/launcher/hotas.slint:27
+msgctxt "HotasView"
+msgid "Pitch"
+msgstr "Cabeceo"
+
+#: src/port/launcher/hotas.slint:28
+msgctxt "HotasView"
+msgid "Yaw"
+msgstr "Guiñada"
+
+#: src/port/launcher/hotas.slint:29
+msgctxt "HotasView"
+msgid "Roll"
+msgstr "Alabeo"
+
+#: src/port/launcher/hotas.slint:30
+msgctxt "HotasView"
+msgid "Throttle"
+msgstr "Acelerador"
+
+#: src/port/launcher/hotas.slint:35
+msgctxt "HotasView"
+msgid "{} #{}"
+msgstr "{} n.º {}"
+
+#: src/port/launcher/hotas.slint:39
+msgctxt "HotasView"
+msgid "Axis {}{}"
+msgstr "Eje {}{}"
+
+#: src/port/launcher/hotas.slint:40
+msgctxt "HotasView"
+msgid "Button {}"
+msgstr "Botón {}"
+
+#: src/port/launcher/hotas.slint:41
+msgctxt "HotasView"
+msgid "Hat {} {}"
+msgstr "Cruceta {} {}"
+
+#: src/port/launcher/hotas.slint:45
+msgctxt "HotasView"
+msgid "Assign…"
+msgstr "Asignar…"
+
+#: src/port/launcher/hotas.slint:46
+msgctxt "HotasView"
+msgid "{} · {}"
+msgstr "{} · {}"
+
+#: src/port/launcher/hotas.slint:47
+msgctxt "HotasView"
+msgid "{} · {} (offline)"
+msgstr "{} · {} (desconectado)"
+
+#: src/port/launcher/hotas.slint:53
+msgctxt "HotasView"
+msgid "Connect a stick, throttle or pedals to assign controls."
+msgstr "Conecta una palanca, un acelerador o unos pedales para asignar los controles."
+
+#: src/port/launcher/hotas.slint:54
+msgctxt "HotasView"
+msgid "Center your stick and set the throttle to idle. Choose an action, then move or press a control."
+msgstr "Centra la palanca y pon el acelerador al mínimo. Elige una acción y mueve o pulsa un control."
+
+#: src/port/launcher/hotas.slint:84
+msgctxt "HotasView"
+msgid "{}%"
+msgstr "{} %"
+
+#: src/port/launcher/hotas.slint:85
+msgctxt "HotasView"
+msgid "Pressed"
+msgstr "Pulsado"
+
+#: src/port/launcher/hotas.slint:92
+msgctxt "HotasView"
+msgid "Clear"
+msgstr "Borrar"
+
+#: src/port/launcher/hotas.slint:120
+msgctxt "HotasView"
+msgid "Push the stick forward to pitch down."
+msgstr "Empuja la palanca hacia delante para bajar el morro."
+
+#: src/port/launcher/hotas.slint:121
+msgctxt "HotasView"
+msgid "Move the control to yaw right."
+msgstr "Mueve el control para girar el morro a la derecha."
+
+#: src/port/launcher/hotas.slint:122
+msgctxt "HotasView"
+msgid "Move the control to roll right."
+msgstr "Mueve el control para alabear a la derecha."
+
+#: src/port/launcher/hotas.slint:123
+msgctxt "HotasView"
+msgid "Move the throttle from idle toward full power."
+msgstr "Mueve el acelerador desde el mínimo hacia la potencia máxima."
+
+#: src/port/launcher/hotas.slint:124
+msgctxt "HotasView"
+msgid "Press a button, push a hat in one direction, or move an axis."
+msgstr "Pulsa un botón, mueve una cruceta en una dirección o desplaza un eje."
+
+#: src/port/launcher/hotas.slint:132
+msgctxt "HotasView"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/port/launcher/launcher.slint:617
+msgctxt "LauncherWindow"
+msgid "HOTAS — multiple devices (WC1)"
+msgstr "HOTAS — varios dispositivos (WC1)"

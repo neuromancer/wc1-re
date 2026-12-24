@@ -12,7 +12,7 @@
 static const char *const g_apszSdlLanguages[] = {"en", "es", "ja", "fr"};
 static const char *const g_apszSdlJoystickModes[] = {
     "original", "4button-2axis", "4button-4axis", "custom", "steam-deck",
-    "steam-controller"
+    "steam-controller", "hotas"
 };
 static const char *const g_apszSdlJoystickAxes[] = {
     "twin-stick-roll", "twin-stick-yaw", "hotas-yaw", "hotas-roll",

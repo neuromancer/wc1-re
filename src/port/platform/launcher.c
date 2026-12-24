@@ -1,6 +1,7 @@
 #include "wc1.h"
 
 #include "graphics/video_internal.h"
+#include "platform/hotas_config.h"
 #include "launcher/launcher_api.h"
 #include "net/launch.h"
 #include "platform/options.h"
@@ -159,12 +160,14 @@ static int SdlApplyLauncherOptions(const SdlLauncherOptions *options)
         fprintf(stderr, "Invalid launcher joystick options.\n");
         return 0;
     }
-    SdlSetJoystickMode(joystickMode);
+    SdlSetJoystickMode(options->swcDemo && options->joystickMode == SDL_LAUNCHER_JOYSTICK_HOTAS
+                       ? "4button-4axis" : joystickMode);
     if (!SdlSetJoystickSource(options->joystickSource)) {
         fprintf(stderr, "The GUI returned an invalid joystick source.\n");
         return 0;
     }
     SdlSetJoystickAxesMode(joystickAxes);
+    SdlSetHotasProfile(&options->hotas);
     SdlSetPadBindings(options->padBindings);
     if (!SdlSetJoystickDeadZone(options->joystickDeadZone)) {
         fprintf(stderr, "Invalid joystick dead zone.\n");
@@ -321,6 +324,8 @@ int main(int argumentCount, char **arguments)
         launcherOptions.swcDemo = SdlFindSwcMissionData(swcPath, sizeof(swcPath)) &&
                                   !SdlHasWc1GameData();
     }
+    if (!useLauncherGui && launcherOptions.joystickMode == SDL_LAUNCHER_JOYSTICK_HOTAS)
+        SdlLoadSavedHotasProfile(&launcherOptions.hotas);
     SdlResolveLauncherSound(&launcherOptions);
     if (!SdlApplyLauncherOptions(&launcherOptions))
         return 1;

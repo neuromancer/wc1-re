@@ -1,6 +1,7 @@
 #ifndef WC1_SDL_SLINT_LAUNCHER_API_H
 #define WC1_SDL_SLINT_LAUNCHER_API_H
 
+#include "../input/hotas.h"
 #include "../input/joystick_calibration.h"
 #include "../input/pad_bindings.h"
 #include "../net/launch.h"
@@ -24,7 +25,8 @@ enum SdlLauncherJoystickMode {
     SDL_LAUNCHER_JOYSTICK_FOUR_BUTTON_FOUR_AXIS = 2,
     SDL_LAUNCHER_JOYSTICK_CUSTOM = 3,
     SDL_LAUNCHER_JOYSTICK_STEAM_DECK = 4,
-    SDL_LAUNCHER_JOYSTICK_STEAM_CONTROLLER = 5
+    SDL_LAUNCHER_JOYSTICK_STEAM_CONTROLLER = 5,
+    SDL_LAUNCHER_JOYSTICK_HOTAS = 6
 };
 
 enum SdlLauncherJoystickAxes {
@@ -132,6 +134,7 @@ typedef struct SdlLauncherOptions {
     /* The Custom joystick mode's bindings, one "control=function" line each
      * (see src/port/input/pad_bindings.h); empty for the defaults. */
     char padBindings[SDL_LAUNCHER_PAD_BINDINGS_CAPACITY];
+    SdlHotasProfile hotas;
     /* Bit n: the command line gave g_aSdlOptions[n] (src/port/platform/options.c),
      * which takes precedence over the saved settings. */
     unsigned int explicitOptions;

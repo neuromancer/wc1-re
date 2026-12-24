@@ -11,7 +11,8 @@ typedef enum SdlJoystickMode {
     SDL_PORT_JOYSTICK_FOUR_BUTTON_FOUR_AXIS,
     /* The player's own bindings (pad_bindings.h) in WC1; SWC keeps the
        four-button, four-axis layout. */
-    SDL_PORT_JOYSTICK_CUSTOM
+    SDL_PORT_JOYSTICK_CUSTOM,
+    SDL_PORT_JOYSTICK_HOTAS
 } SdlJoystickMode;
 
 typedef enum SdlJoystickAxesMode {

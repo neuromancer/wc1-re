@@ -93,6 +93,19 @@ or any folder containing `GAMEDAT`), then select **Start WC1**.
 - **Autosave:** the game saves to slot 8 when a campaign starts or loads and
   after each mission you survive; turn it off under **Gameplay**.
 
+### Set up a stick, throttle and pedals
+
+In the WC1 launcher's **Joystick** tab, choose **HOTAS — multiple devices (WC1)**.
+Center the stick and put the throttle at idle. Select **Assign…** beside **Pitch**
+and push the stick forward, then assign **Yaw**, **Roll**, and **Throttle** by
+following each prompt. The direction you move sets the axis direction.
+
+Select **Fire guns** and squeeze the trigger, or assign a hat direction to
+**Lock target**. Move the throttle to check that its reading goes from 0% at idle
+to 100% at full power. Press the trigger to see **Pressed** beside **Fire guns**.
+Click a binding to replace it, **Clear** to remove it, or **Esc** to cancel recording.
+Start WC1 to save. A disconnected device keeps its bindings for the next flight.
+
 ## Improvements
 
 - A resizable window, fullscreen, aspect-correct 4:3 presentation, and
@@ -162,7 +175,7 @@ ejecting, or dying; quit from the barracks menu.
 | `--mt32-roms=DIR`, `--mt32-model=ID`, `--mt32-check` | MT-32 ROM folder and set, and a report of what the folder holds |
 | `--flight-fps=N` | Spaceflight frame rate, 8 to 32 |
 | `--enhanced`, `--hires-hud`, `--interpolate` | Enhanced renderer, hi-res HUD text, Smooth spaceflight |
-| `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck`, `steam-controller` | Joystick layout |
+| `--joystick-mode=original`, `4button-2axis`, `4button-4axis`, `custom`, `steam-deck`, `steam-controller`, `hotas` | Joystick layout |
 | `--joystick-mouse-turning` | A stick turns at the mouse's speed |
 | `--gyro-aiming` | A controller's gyroscope turns the ship |
 | `--fair-asteroids` | Fewer asteroids and mines, and slower rocks aimed at the ship |

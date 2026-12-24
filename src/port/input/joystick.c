@@ -3,6 +3,7 @@
  * The Custom mode's bindings are in pad_controls.c, rumble in rumble.c. */
 #include "wc1.h"
 #include "joystick_calibration.h"
+#include "hotas.h"
 #include "joystick_internal.h"
 #include "pad_bindings.h"
 
@@ -116,7 +117,7 @@ int SdlAcceptJoystickCalibration(short device,
                                  unsigned short maximumX, unsigned short maximumY,
                                  unsigned short centreX, unsigned short centreY)
 {
-    if (device < 0 || device >= 2)
+    if (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_HOTAS || device < 0 || device >= 2)
         return 0;
     SdlRefreshJoysticks();
     return g_aSdlJoystickDevices[device].joystick != 0 &&
@@ -193,6 +194,8 @@ int SdlSetJoystickMode(const char *name)
         g_eSdlJoystickMode = SDL_PORT_JOYSTICK_FOUR_BUTTON_TWO_AXIS;
     else if (strcmp(name, "4button-4axis") == 0)
         g_eSdlJoystickMode = SDL_PORT_JOYSTICK_FOUR_BUTTON_FOUR_AXIS;
+    else if (strcmp(name, "hotas") == 0)
+        g_eSdlJoystickMode = SDL_PORT_JOYSTICK_HOTAS;
     else if (strcmp(name, "custom") == 0 || strcmp(name, "steam-deck") == 0 ||
              strcmp(name, "steam-controller") == 0)
         g_eSdlJoystickMode = SDL_PORT_JOYSTICK_CUSTOM;
@@ -441,6 +444,15 @@ BOOL SdlReadJoystick(unsigned int deviceIndex, JOYINFO *information)
         return FALSE;
     g_bSdlJoystickInputStarted = 1;
     SDL_JoystickUpdate();
+    if (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_HOTAS) {
+        if (deviceIndex != 0 || !SdlRefreshHotasDevices())
+            return FALSE;
+        information->wXpos = 32768;
+        information->wYpos = 32768;
+        information->wZpos = 0;
+        information->wButtons = SdlPadBindingsActive() && SdlPadFiresGuns(NULL) ? JOY_BUTTON1 : 0;
+        return TRUE;
+    }
     SdlRefreshJoysticks();
     device = &g_aSdlJoystickDevices[deviceIndex];
     if (device->joystick == 0)
@@ -618,6 +630,11 @@ void SdlApplyJoystickFlightControls(void)
         SdlUpdateJoystickRumble();
         return;
     }
+    if (mode == SDL_PORT_JOYSTICK_HOTAS) {
+        SdlApplyPadFlightControls(NULL);
+        SdlUpdateJoystickRumble();
+        return;
+    }
     activeSlot = nCurrentActiveInputDevice;
     if (activeSlot < 0 || activeSlot >= 2) {
         SdlUpdateJoystickRumble();
@@ -721,6 +738,10 @@ int SdlLiveJoystickSteering(short *pitch, short *yaw)
 
     slot = nCurrentActiveInputDevice;
     mode = g_eSdlJoystickMode;
+    if (mode == SDL_PORT_JOYSTICK_HOTAS && SdlSpaceflightInputActive()) {
+        SDL_JoystickUpdate();
+        return SdlLivePadSteering(NULL, 0, 0, pitch, yaw);
+    }
     if (slot < 0 || slot >= 2 || !SdlSpaceflightInputActive())
         return 0;
     device = &g_aSdlJoystickDevices[slot];
@@ -1331,9 +1352,14 @@ BOOL SdlReadJoystickAxisRange(unsigned int deviceIndex,
 {
     if (deviceIndex >= 2)
         return FALSE;
-    SdlRefreshJoysticks();
-    if (g_aSdlJoystickDevices[deviceIndex].joystick == 0)
-        return FALSE;
+    if (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_HOTAS) {
+        if (deviceIndex != 0 || !SdlRefreshHotasDevices())
+            return FALSE;
+    } else {
+        SdlRefreshJoysticks();
+        if (g_aSdlJoystickDevices[deviceIndex].joystick == 0)
+            return FALSE;
+    }
     *xMinimum = 0;
     *xMaximum = 0xffff;
     *yMinimum = 0;
@@ -1345,6 +1371,8 @@ void SdlHandleJoystickDeviceEvent(Uint32 type, Sint32 which)
 {
     int slot;
 
+    if (g_eSdlJoystickMode == SDL_PORT_JOYSTICK_HOTAS)
+        SdlRefreshHotasDevices();
     if (type == SDL_JOYDEVICEREMOVED) {
         slot = SdlFindJoystickSlot(&g_stSdlJoystickSlots, which);
         if (slot != -1)
@@ -1365,6 +1393,8 @@ void SdlHandleJoystickDeviceEvent(Uint32 type, Sint32 which)
 void SdlShutdownJoysticks(void)
 {
     int slot;
+
+    SdlCloseHotasDevices();
 
     slot = 0;
     while (slot < 2) {

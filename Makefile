@@ -502,7 +502,7 @@ MODERN_GUI_CMAKE_ARGS ?=
 MODERN_SHARED_SRCS = $(addprefix sdl2-re/src/,audio.c devices.c keys.c sync.c gl_functions.c png.c folders.c viewport.c)
 MODERN_SHARED_OBJS = $(patsubst %.c,$(MODERN_OUT_DIR)/obj/%.o,$(MODERN_SHARED_SRCS))
 MODERN_GUI_SRCS = $(wildcard $(MODERN_GUI_SOURCE_DIR)/* translations/*/LC_MESSAGES/*.po) \
-	src/port/input/pad_bindings.h src/port/input/joystick_calibration.h \
+	src/port/input/pad_bindings.h src/port/input/joystick_calibration.h src/port/input/hotas.h \
 	sdl2-re/CMakeLists.txt sdl2-re/ui/CMakeLists.txt sdl2-re/packaging/build-launcher.sh \
 	$(MODERN_SHARED_SRCS) $(wildcard sdl2-re/src/*.cpp sdl2-re/include/sdl2-re/*.h) \
 	sdl2-re/ui/launcher_platform.cpp sdl2-re/third_party/stb/stb_image_write.h \
@@ -708,6 +708,8 @@ MODERN_GAME_HOST_SRCS = \
 	src/port/audio/music.c \
 	src/port/graphics/video.c
 MODERN_GAME_HOST_CXX_SRCS = \
+	src/port/input/hotas.cpp \
+	src/port/platform/hotas_config.cpp \
 	src/port/audio/originfx.cpp \
 	src/port/audio/wave.cpp
 MODERN_YMFM_SRCS = \
@@ -841,7 +843,7 @@ SLINT_TR_EXTRACTOR ?= slint-tr-extractor
 update-launcher-translations:
 	@mkdir -p $(MODERN_OUT_DIR)
 	$(SLINT_TR_EXTRACTOR) --package-name wc1-re -o $(MODERN_OUT_DIR)/launcher.pot $(MODERN_GUI_SOURCE_DIR)/launcher.slint \
-		$(MODERN_GUI_SOURCE_DIR)/controls.slint sdl2-re/ui/controls.slint sdl2-re/ui/calibration.slint \
+		$(MODERN_GUI_SOURCE_DIR)/controls.slint $(MODERN_GUI_SOURCE_DIR)/hotas.slint sdl2-re/ui/controls.slint sdl2-re/ui/calibration.slint \
 		sdl2-re/ui/steamdeck.slint sdl2-re/ui/steamcontroller.slint $(wildcard $(WC1_MP)/launcher/multiplayer.slint)
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/es/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
 	msgmerge --update --backup=none --no-fuzzy-matching --no-wrap translations/fr/LC_MESSAGES/launcher.po $(MODERN_OUT_DIR)/launcher.pot
@@ -1093,6 +1095,16 @@ run-modern-mission: MODERN_ARGS = Origin s$(SERIES) m$(MISSION) \
 run-modern-mission: run-modern
 
 -include $(MODERN_DEPFILES)
+
+.PHONY: check-hotas
+check-hotas: $(MODERN_OUT_DIR)/check-hotas$(MODERN_EXE_SUFFIX)
+	$<
+
+$(MODERN_OUT_DIR)/check-hotas$(MODERN_EXE_SUFFIX): tests/hotas.cpp \
+		$(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) $(MODERN_GAMEPLAY_OBJS) $(MODERN_IX_OBJS)
+	$(MODERN_CXX) $(MODERN_CPPFLAGS) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) \
+		$^ $(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_NET_LIBS) \
+		$(MODERN_PLATFORM_LIBS) $(MODERN_DEAD_STRIP_FLAGS) -o $@
 
 .PHONY: check-audio
 check-audio: $(MODERN_OUT_DIR)/check-audio$(MODERN_EXE_SUFFIX)

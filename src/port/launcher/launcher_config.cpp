@@ -1,12 +1,11 @@
 #include "launcher_config.h"
 #include "launcher_paths.h"
 #include "../platform/options.h"
+#include "../platform/hotas_config.h"
 
-#include <SDL_error.h>
-#include <SDL_filesystem.h>
+#include <SDL_stdinc.h>
 
 #include <charconv>
-#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -186,15 +185,7 @@ void write_option(std::ostream &output, const SdlLauncherOptions &options, const
 
 std::filesystem::path launcher_config_path()
 {
-    /* Share the existing SDL registry emulation's preference directory. */
-    char *directory = SDL_GetPrefPath("Origin Systems", "WC Kilrathi Saga");
-    if (directory == nullptr) {
-        std::fprintf(stderr, "Cannot locate launcher settings: %s\n", SDL_GetError());
-        return {};
-    }
-    const auto path = path_from_utf8(directory) / "launcher.ini";
-    SDL_free(directory);
-    return path;
+    return path_from_utf8(SdlLauncherSettingsPath());
 }
 
 bool load_launcher_config(const std::filesystem::path &path,
@@ -208,11 +199,15 @@ bool load_launcher_config(const std::filesystem::path &path,
     bool inLauncherSection = false;
     bool inKeysSection = false;
     bool inPadSection = false;
+    bool inHotasSection = false;
+    options.hotas = {};
     bool firstLine = true;
     std::string keyBindings;
     std::string padBindings;
 
     while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
         std::string_view text(line);
         if (firstLine && text.starts_with("\xef\xbb\xbf"))
             text.remove_prefix(3);
@@ -227,6 +222,11 @@ bool load_launcher_config(const std::filesystem::path &path,
             hasLauncherSection |= inLauncherSection;
             inKeysSection = text == "[keys]";
             inPadSection = text == "[pad]";
+            inHotasSection = text == "[hotas]";
+            continue;
+        }
+        if (inHotasSection) {
+            SdlReadHotasBinding(line, options.hotas);
             continue;
         }
         const auto separator = text.find('=');
@@ -299,6 +299,7 @@ bool save_launcher_config(const std::filesystem::path &path,
         if (padBindings.back() != '\n')
             output << '\n';
     }
+    SdlWriteHotasConfig(output, options.hotas);
     output.close();
 
     std::error_code error;

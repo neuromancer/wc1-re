@@ -8,8 +8,10 @@
 extern "C" {
 #endif
 
-/* The Custom joystick mode's "control=function" lines (src/port/input/pad_bindings.h),
- * after the axis layout, whose bindings are the defaults. */
+struct SdlHotasProfile;
+void SdlSetHotasProfile(const struct SdlHotasProfile *profile);
+int SdlHandleHotasEvent(const SDL_Event *event);
+/* Parse the Custom mode's bindings after setting the axis layout. */
 void SdlSetPadBindings(const char *bindings);
 /* get_player_input: the Custom mode takes the left stick's steps in flight. */
 void SdlTakeFlightStickSample(void);

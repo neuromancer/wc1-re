@@ -4,6 +4,7 @@
 #include "wc1.h"
 
 #include "joystick_internal.h"
+#include "hotas.h"
 #include "keymap_actions.h"
 #include "pad_bindings.h"
 
@@ -56,20 +57,41 @@ static const SdlPadAction g_aSdlPadActions[] = {
 #define SDL_PAD_KEY_DELAY 250
 #define SDL_PAD_KEY_REPEAT 33
 
-static SdlPadBinding g_aSdlPadBindings[SDL_PAD_CONTROLS];
+/* HOTAS indexes bindings by action and the other layouts index by control. */
+#define SDL_PAD_CAPACITY (SDL_PAD_ACTIONS > SDL_PAD_CONTROLS ? SDL_PAD_ACTIONS : SDL_PAD_CONTROLS)
+static SdlHotasProfile hotasProfile;
+static SDL_JoystickID hotasPressedBy[SDL_PAD_ACTIONS];
+static int lastHotasThrottle = -1;
+static SdlPadBinding g_aSdlPadBindings[SDL_PAD_CAPACITY];
 /* The guns fire and the afterburner burns while their buttons are held, as
  * the joystick's first button and the WCAT layouts' X do. */
 static int g_nSdlPadFireGuns = -1;
 static int g_nSdlPadAfterburner = -1;
 /* Frames for which a pressed button's key stays held even if it was let go
  * at once, so that the game reads the key's modifier with the press. */
-static Uint8 g_abSdlPadLatches[SDL_PAD_CONTROLS];
-static Uint32 g_adwSdlPadRepeats[SDL_PAD_CONTROLS];
+static Uint8 g_abSdlPadLatches[SDL_PAD_CAPACITY];
+static Uint32 g_adwSdlPadRepeats[SDL_PAD_CAPACITY];
 /* The left stick's steps, which the bindings take over from the game. */
 static int g_nSdlPadStickX;
 static int g_nSdlPadStickY;
 /* The pitch, yaw and roll that the axes gave in the last frame. */
 static int g_anSdlPadTurns[3];
+
+static int SdlHotasMode(void)
+{
+    return SdlJoystickModeSetting() == SDL_PORT_JOYSTICK_HOTAS;
+}
+
+static int SdlPadBindingCount(void)
+{
+    return SdlHotasMode() ? SDL_PAD_ACTIONS : SDL_PAD_CONTROLS;
+}
+
+void SdlSetHotasProfile(const SdlHotasProfile *profile)
+{
+    hotasProfile = *profile;
+    SdlEndPadFlight();
+}
 
 static int SdlPadNameIs(const char *name, size_t length, const char *expected)
 {
@@ -139,13 +161,19 @@ static int SdlParsePadFunction(int control, const char *name, size_t length,
  * layout, so the axis layout must be set first. */
 void SdlSetPadBindings(const char *text)
 {
-    const char *line = SdlPadPreset() != SDL_PAD_SOURCE_AUTO ? NULL : text;
+    const char *line = SdlHotasMode() || SdlPadPreset() != SDL_PAD_SOURCE_AUTO ? NULL : text;
     int source = SdlPadSource();
     int presetSource = source == SDL_PAD_SOURCE_STEAM_DECK ||
         source == SDL_PAD_SOURCE_STEAM_CONTROLLER;
     int control;
 
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
+    for (control = 0; control < SdlPadBindingCount(); control++) {
+        if (SdlHotasMode()) {
+            g_aSdlPadBindings[control].kind = hotasProfile.bindings[SDL_HOTAS_FIRST_KEY + control].kind
+                ? SDL_PAD_KEY : SDL_PAD_UNBOUND;
+            g_aSdlPadBindings[control].value = control;
+            continue;
+        }
         const char *name = (SdlPadPreset() != SDL_PAD_SOURCE_AUTO ||
             (SdlJoystickModeSetting() == SDL_PORT_JOYSTICK_CUSTOM && presetSource &&
              control < SDL_PAD_GAMEPAD_CONTROLS))
@@ -199,6 +227,8 @@ int SdlPadDeviceControl(const SdlJoystickDevice *device, int control)
  * button or trigger, or another joystick's button or hat direction. */
 static int SdlPadControlHeld(SdlJoystickDevice *device, int control)
 {
+    if (SdlHotasMode())
+        return SdlHotasButtonHeld(&hotasProfile.bindings[SDL_HOTAS_FIRST_KEY + control]);
     if (!SdlPadDeviceControl(device, control))
         return 0;
     if (device->controller != NULL &&
@@ -213,7 +243,7 @@ static int SdlPadFunctionHeld(SdlJoystickDevice *device, SdlPadFunctionKind kind
 {
     int control;
 
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
+    for (control = 0; control < SdlPadBindingCount(); control++) {
         if (g_aSdlPadBindings[control].kind == kind &&
             (kind != SDL_PAD_KEY || g_aSdlPadBindings[control].value == action) &&
             SdlPadControlHeld(device, control))
@@ -225,7 +255,7 @@ static int SdlPadFunctionHeld(SdlJoystickDevice *device, SdlPadFunctionKind kind
 /* WC1's flight in the Custom mode. */
 int SdlPadBindingsActive(void)
 {
-    return SdlJoystickModeSetting() == SDL_PORT_JOYSTICK_CUSTOM &&
+    return (SdlJoystickModeSetting() == SDL_PORT_JOYSTICK_CUSTOM || SdlHotasMode()) &&
         pCurrentEventManagerPump == get_player_input && !SdlSwcFlightActive();
 }
 
@@ -316,6 +346,17 @@ static void SdlAddPadAxes(SdlJoystickDevice *device, int stickX, int stickY,
     int modifier;
     int control;
 
+    if (SdlHotasMode()) {
+        Sint16 value;
+
+        for (control = SDL_HOTAS_PITCH; control <= SDL_HOTAS_ROLL; control++) {
+            if (SdlReadHotasAxis(&hotasProfile.bindings[control], &value))
+                turns[control] = SdlNormalizeFlightAxis(value);
+        }
+        if (SdlReadHotasAxis(&hotasProfile.bindings[SDL_HOTAS_THROTTLE], &value))
+            *throttle = value + 32768;
+        return;
+    }
     modifier = SdlPadFunctionHeld(device, SDL_PAD_ROLL_AND_SPEED, 0);
     extraCount = SdlReadExtraJoystickAxes(&extra[0], &extra[1]);
     for (control = 0; control < SDL_PAD_CONTROLS; control++) {
@@ -375,11 +416,18 @@ void SdlApplyPadFlightControls(SdlJoystickDevice *device)
     speed = SdlClampTurn(speed);
     if (speed != 0)
         accelerate(speed / 2);
-    if (throttle >= 0)
+    if (throttle < 0) {
+        lastHotasThrottle = -1;
+    } else if (!SdlHotasMode() || lastHotasThrottle < 0 ||
+               abs(throttle - lastHotasThrottle) >= 256 ||
+               (throttle != lastHotasThrottle && (throttle == 0 || throttle == 65535))) {
+        /* Let speed keys work while the physical lever rests. */
         SdlApplyThrottlePosition((unsigned int)throttle);
+        lastHotasThrottle = throttle;
+    }
 
     now = SDL_GetTicks();
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
+    for (control = 0; control < SdlPadBindingCount(); control++) {
         const SdlPadBinding *binding = &g_aSdlPadBindings[control];
 
         if (binding->kind == SDL_PAD_KEY &&
@@ -416,17 +464,22 @@ const Uint8 *SdlPadKeyboardState(const Uint8 *keys)
     int control;
     int slot = nCurrentActiveInputDevice;
 
-    if (SdlJoystickModeSetting() != SDL_PORT_JOYSTICK_CUSTOM || !SdlSpaceflightInputActive() ||
-        slot < 0 || slot >= 2 || SdlJoystickInSlot(slot)->joystick == 0)
+    if (!SdlSpaceflightInputActive())
         return keys;
-    device = SdlJoystickInSlot(slot);
-    for (control = 0; control < SDL_PAD_CONTROLS; control++) {
+    device = NULL;
+    if (!SdlHotasMode()) {
+        if (SdlJoystickModeSetting() != SDL_PORT_JOYSTICK_CUSTOM ||
+            slot < 0 || slot >= 2 || SdlJoystickInSlot(slot)->joystick == NULL)
+            return keys;
+        device = SdlJoystickInSlot(slot);
+    }
+    for (control = 0; control < SdlPadBindingCount(); control++) {
         const SdlPadBinding *binding = &g_aSdlPadBindings[control];
         const SdlPadAction *action;
 
         if (binding->kind != SDL_PAD_KEY || binding->value == g_nSdlPadFireGuns ||
             binding->value == g_nSdlPadAfterburner ||
-            (SdlPadControlIsDpad(control) && get_mode(1) == 4) ||
+            (!SdlHotasMode() && SdlPadControlIsDpad(control) && get_mode(1) == 4) ||
             (g_abSdlPadLatches[control] == 0 && !SdlPadControlHeld(device, control)))
             continue;
         if (!copied) {
@@ -448,7 +501,7 @@ void SdlPressPadControl(int button)
     const SdlPadBinding *binding;
     int scanCode;
 
-    if (!SdlPadControlTakesButton(button))
+    if (!SdlHotasMode() && !SdlPadControlTakesButton(button))
         return;
     binding = &g_aSdlPadBindings[button];
     if (binding->kind == SDL_PAD_CYCLE_VIEWS) {
@@ -476,9 +529,80 @@ void SdlPressPadControl(int button)
     SdlQueueScanCodePress((unsigned short)scanCode);
 }
 
+/* Raw SDL events preserve a quick tap between two flight samples. */
+int SdlHandleHotasEvent(const SDL_Event *event)
+{
+    SDL_JoystickID which;
+    int kind, index, value, control;
+
+    if (!SdlHotasMode())
+        return 0;
+    if (event->type == SDL_JOYDEVICEREMOVED) {
+        for (control = 0; control < SDL_PAD_ACTIONS; control++) {
+            if (hotasPressedBy[control] == event->jdevice.which) {
+                hotasPressedBy[control] = -1;
+                g_abSdlPadLatches[control] = 0;
+            }
+        }
+        return 0;
+    }
+    if (!SdlSpaceflightInputActive() || nArcadeState != 0)
+        return 0;
+    switch (event->type) {
+    case SDL_JOYBUTTONDOWN:
+    case SDL_JOYBUTTONUP:
+        which = event->jbutton.which;
+        kind = SDL_HOTAS_BUTTON;
+        index = event->jbutton.button;
+        value = event->type == SDL_JOYBUTTONDOWN;
+        break;
+    case SDL_JOYHATMOTION:
+        which = event->jhat.which;
+        kind = SDL_HOTAS_HAT;
+        index = event->jhat.hat;
+        value = event->jhat.value;
+        break;
+    case SDL_JOYAXISMOTION:
+        which = event->jaxis.which;
+        kind = SDL_HOTAS_AXIS;
+        index = event->jaxis.axis;
+        value = event->jaxis.value;
+        break;
+    case SDL_CONTROLLERBUTTONDOWN:
+    case SDL_CONTROLLERBUTTONUP:
+    case SDL_CONTROLLERAXISMOTION:
+        return 1;
+    default:
+        return 0;
+    }
+    for (control = 0; control < SDL_PAD_ACTIONS; control++) {
+        const SdlHotasBinding *binding = &hotasProfile.bindings[SDL_HOTAS_FIRST_KEY + control];
+        int down;
+
+        if (binding->kind != kind || binding->index != index || SdlHotasInstance(binding) != which)
+            continue;
+        if (kind == SDL_HOTAS_AXIS)
+            down = binding->direction * value >= (hotasPressedBy[control] == which ? 8192 : 16384);
+        else if (kind == SDL_HOTAS_HAT)
+            down = (value & binding->direction) != 0;
+        else
+            down = value;
+        if (down && hotasPressedBy[control] != which) {
+            if (control == g_nSdlPadFireGuns)
+                g_abSdlPadLatches[control] = 1;
+            else
+                SdlPressPadControl(control);
+        }
+        hotasPressedBy[control] = down ? which : -1;
+    }
+    return 1;
+}
+
 
 int SdlPadFiresGuns(SdlJoystickDevice *device)
 {
+    if (SdlHotasMode() && g_nSdlPadFireGuns >= 0 && g_abSdlPadLatches[g_nSdlPadFireGuns])
+        return SdlHotasInstance(&hotasProfile.bindings[SDL_HOTAS_FIRST_KEY + g_nSdlPadFireGuns]) >= 0;
     return SdlPadFunctionHeld(device, SDL_PAD_KEY, g_nSdlPadFireGuns);
 }
 
@@ -509,6 +633,8 @@ void SdlEndPadFlight(void)
 {
     memset(g_abSdlPadLatches, 0, sizeof(g_abSdlPadLatches));
     memset(g_anSdlPadTurns, 0, sizeof(g_anSdlPadTurns));
+    memset(hotasPressedBy, -1, sizeof(hotasPressedBy));
+    lastHotasThrottle = -1;
     g_nSdlPadStickX = 0;
     g_nSdlPadStickY = 0;
 }

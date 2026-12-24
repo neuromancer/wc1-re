@@ -792,6 +792,8 @@ void SdlPumpEvents(void)
         if (SdlNetChatEvent(&event))
             continue;
         SdlLogJoystickEvent(&event);
+        if (SdlHandleHotasEvent(&event))
+            continue;
         switch (event.type) {
         case SDL_QUIT:
             ShutdownGameWindow();
