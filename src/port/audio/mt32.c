@@ -873,7 +873,7 @@ static void SdlServiceMt32Effects(SdlMt32Synth *synth)
     }
 }
 
-/* StartSoundEffect (035:04f3) for game sound 1-36 at the given volume
+/* StartSoundEffect (035:04f3) for a game sound at the given volume
  * (0-127) and pan. An effect with the same id stops and gives its channels
  * to the new one; otherwise the effect claims a channel at its priority. */
 int SdlStartMt32Effect(SdlMt32Synth *synth, unsigned int soundNumber, int volume,
@@ -927,6 +927,42 @@ int SdlStartMt32Effect(SdlMt32Synth *synth, unsigned int soundNumber, int volume
     return 1;
 }
 
+void SdlSetMt32Baton(SdlMt32Synth *synth, int playing)
+{
+    if (synth == 0)
+        return;
+    /* The baton uses rhythm key 37 at the effects volume. Give the
+     * rhythm channel back to the score when the conductor lifts it. */
+    if (playing) {
+        synth->owner[10] = SDL_MT32_EFFECT;
+        SdlMt32Controller(synth, 10, 7, 127 * synth->effectsVolume >> 8);
+        SdlMt32Note(synth, 10, 37, 96);
+    } else if (synth->owner[10] == SDL_MT32_EFFECT) {
+        SdlMt32Note(synth, 10, 37, 0);
+        SdlRestoreMt32Music(synth, 10);
+        synth->owner[10] = SDL_MT32_MUSIC;
+    }
+}
+
+void SdlStopMt32Effect(SdlMt32Synth *synth, int id)
+{
+    SdlMt32Voice *voice;
+    unsigned int index;
+
+    if (synth == 0)
+        return;
+    for (index = 0; index < SDL_MT32_VOICE_COUNT; index++) {
+        voice = &synth->voices[index];
+        if (voice->channel != 0 && voice->id == id) {
+            SdlFreeMt32Channel(synth, voice->channel);
+            if (voice->flags & 1)
+                SdlFreeMt32Channel(synth, voice->rightChannel);
+            voice->channel = 0;
+            return;
+        }
+    }
+}
+
 /* StopAllSoundEffects (035:091f): every channel an effect has goes back to
  * the music. */
 void SdlStopMt32Effects(SdlMt32Synth *synth)
@@ -936,6 +972,7 @@ void SdlStopMt32Effects(SdlMt32Synth *synth)
 
     if (synth == 0 || !synth->voicesReady)
         return;
+    SdlSetMt32Baton(synth, 0);
     synth->voicesReady = 0;
     for (index = 0; index < SDL_MT32_VOICE_COUNT; index++)
         synth->voices[index].channel = 0;

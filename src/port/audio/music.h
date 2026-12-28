@@ -10,8 +10,11 @@ int SdlInitializeOriginFxAudio(int useStandaloneAudio);
 int SdlOriginFxAudioActive(void);
 int SdlGetOriginFxMusicSequencePosition(void);
 void SdlMixOriginFxMusic(short *samples, unsigned int frameCount);
+void SdlSetDosIntroEffects(int enabled);
+void SdlSetDosIntroBaton(int playing);
 int SdlPlayDosSoundEffect(int soundNumber, int volume, int pan,
                              int tag, int priority);
+void SdlStopDosSoundEffect(int tag);
 int SdlHandlesGameSoundEffects(void);
 struct FixedVector;
 int SdlSoundEffectPan(const struct FixedVector *direction);

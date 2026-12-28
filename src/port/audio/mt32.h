@@ -35,6 +35,8 @@ void SdlMt32StopSong(SdlMt32Synth *synth);
 void SdlSetMt32Volumes(SdlMt32Synth *synth, int musicVolume, int effectsVolume);
 int SdlStartMt32Effect(SdlMt32Synth *synth, unsigned int soundNumber, int volume,
                        int pan, int id, int priority);
+void SdlSetMt32Baton(SdlMt32Synth *synth, int playing);
+void SdlStopMt32Effect(SdlMt32Synth *synth, int id);
 void SdlStopMt32Effects(SdlMt32Synth *synth);
 void SdlMixMt32(SdlMt32Synth *synth, short *samples, unsigned int frameCount,
                 int addToOutput, void (*stepMusic)(void *context), void *context);

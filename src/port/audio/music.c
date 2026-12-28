@@ -247,7 +247,8 @@ int SdlUsingOriginFxMusic(void)
 int SdlUsingOriginFxSoundEffects(void)
 {
     return SdlUsingDosData() || SdlEffectsOnMt32() ||
-        g_pSdlOriginFxSoundPlayer != 0;
+        (g_nSdlSoundDevice != SDL_PORT_SOUND_INSTALLED &&
+         g_pSdlOriginFxSoundPlayer != 0);
 }
 
 /* With the MT-32 chosen for the music or the sound effects, one MT-32 with
@@ -379,6 +380,42 @@ failed:
     return 0;
 }
 
+void SdlSetDosIntroEffects(int enabled)
+{
+    if (g_pSdlDosMusicMutex == 0)
+        return;
+    if (SdlUsingOriginFxSoundEffects()) {
+        if (!enabled)
+            SdlStopDosSoundEffects();
+        return;
+    }
+
+    /* Kilrathi Saga has no digital recordings of the logo effects. */
+    SDL_LockMutex(g_pSdlDosMusicMutex);
+    if (!enabled) {
+        SdlDestroyOriginFxPlayer(g_pSdlOriginFxSoundPlayer);
+        g_pSdlOriginFxSoundPlayer = 0;
+    } else if (g_pSdlOriginFxSoundPlayer == 0) {
+        g_pSdlOriginFxSoundPlayer = SdlCreateOriginFxSoundPlayer(
+            g_pSdlDosAdlibTimbres, g_nSdlDosAdlibTimbreSize);
+    }
+    SDL_UnlockMutex(g_pSdlDosMusicMutex);
+}
+
+void SdlSetDosIntroBaton(int playing)
+{
+    if (g_pSdlDosMusicMutex == 0)
+        return;
+    SDL_LockMutex(g_pSdlDosMusicMutex);
+    if (!playing || g_nSdlDosSoundGain != 0) {
+        if (SdlEffectsOnMt32())
+            SdlSetMt32Baton(g_pSdlMt32, playing);
+        else
+            SdlSetOriginFxBaton(g_pSdlOriginFxSoundPlayer, playing);
+    }
+    SDL_UnlockMutex(g_pSdlDosMusicMutex);
+}
+
 int SdlPlayDosSoundEffect(int soundNumber, int volume, int pan,
                              int tag, int priority)
 {
@@ -407,6 +444,18 @@ int SdlPlayDosSoundEffect(int soundNumber, int volume, int pan,
             soundNumber, volume, pan, tag, priority);
     SDL_UnlockMutex(g_pSdlDosMusicMutex);
     return result;
+}
+
+void SdlStopDosSoundEffect(int tag)
+{
+    if (g_pSdlDosMusicMutex == 0)
+        return;
+    SDL_LockMutex(g_pSdlDosMusicMutex);
+    if (SdlEffectsOnMt32())
+        SdlStopMt32Effect(g_pSdlMt32, tag);
+    else
+        SdlStopOriginFxSoundEffect(g_pSdlOriginFxSoundPlayer, tag);
+    SDL_UnlockMutex(g_pSdlDosMusicMutex);
 }
 
 int SdlHandlesGameSoundEffects(void)

@@ -40,7 +40,7 @@ static const unsigned char g_abOriginFxModulatorOffsets[20] = {
 
 /* WC.EXE 2231:051e: OriginFX sound records by game sound number: flags,
  * program + 1, note, velocity, 60 Hz duration, glide target, unused. */
-static const unsigned char g_aabOriginFxSoundRecords[36][8] = {
+static const unsigned char g_aabOriginFxSoundRecords[][8] = {
     { 0, 1, 64, 64, 60, 0, 0, 0 },
     { 2, 2, 0, 64, 1, 0, 127, 0 },
     { 0, 39, 64, 64, 60, 0, 0, 0 },
@@ -76,7 +76,8 @@ static const unsigned char g_aabOriginFxSoundRecords[36][8] = {
     { 0, 109, 64, 64, 60, 0, 0, 0 },
     { 0, 110, 64, 64, 80, 0, 0, 0 },
     { 0, 111, 64, 64, 40, 0, 0, 0 },
-    { 0, 112, 64, 64, 60, 0, 0, 0 }
+    { 0, 112, 64, 64, 60, 0, 0, 0 },
+    { 0, 128, 64, 64, 60, 0, 0, 0 } /* Firework */
 };
 
 /* WC.EXE 2231:7967 and 2231:79b4 translate MIDI channel 10 into
@@ -1843,6 +1844,26 @@ int SdlPlayOriginFxSoundEffect(
     effect->pan = pan;
     effect->active = 1;
     return OriginFxStartSoundEffectRecord(player, effect);
+}
+
+void SdlSetOriginFxBaton(SdlOriginFxPlayer *player, int playing)
+{
+    /* The DOS conductor taps the side stick on the rhythm channel. */
+    if (player != 0)
+        OriginFxDispatchChannelEvent(player, 0x99, 37, playing ? 96 : 0);
+}
+
+void SdlStopOriginFxSoundEffect(SdlOriginFxPlayer *player, int tag)
+{
+    if (player == 0)
+        return;
+    for (unsigned int i = 0; i < ORIGINFX_SOUND_SLOT_COUNT; i++) {
+        if (player->soundEffects[i].active &&
+            player->soundEffects[i].tag == tag) {
+            OriginFxStopSoundEffect(player, i, 1);
+            return;
+        }
+    }
 }
 
 void SdlStopOriginFxSoundEffects(SdlOriginFxPlayer *player)

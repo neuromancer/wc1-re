@@ -7,6 +7,7 @@
 #define SDL_PORT_DOS_INTRO_TITLE_SECTION_COUNT 12
 #define SDL_PORT_DOS_INTRO_FIREWORK_COUNT 30
 #define SDL_PORT_DOS_INTRO_INITIAL_FIREWORK_COUNT 5
+#define SDL_PORT_DOS_INTRO_FIREWORK_SOUND 37
 
 typedef struct SdlDosIntroActor {
     short x;
@@ -107,9 +108,15 @@ static int SdlDrawDosIntroConductorCue(
     struct Shape *planetShape, int cueFrame)
 {
     const SdlDosIntroActor *actor;
+    char cue;
     int actorIndex;
     int frame;
 
+    cue = g_szSdlDosIntroConductorFrames[cueFrame];
+    if (cue == 'p')
+        SdlSetDosIntroBaton(1);
+    else if (cue == 'q')
+        SdlSetDosIntroBaton(0);
     SdlDrawDosIntroSky(viewport, titleSections[0], planetShape, 24);
     actorIndex = 0;
     while (actorIndex < SDL_PORT_DOS_INTRO_ACTOR_COUNT - 1) {
@@ -120,7 +127,7 @@ static int SdlDrawDosIntroConductorCue(
         actorIndex++;
     }
     actor = &g_aSdlDosIntroActors[actorIndex];
-    frame = g_szSdlDosIntroConductorFrames[cueFrame] - 'a';
+    frame = cue - 'a';
     DrawSpriteDefault(viewport, actor->x, actor->y,
                       titleSections[actorIndex + 1], frame);
     return SdlPresentDosIntroFrame(viewport);
@@ -192,48 +199,48 @@ static void SdlResetDosIntroFireworks(
     }
 }
 
-static void SdlStartDosIntroFirework(
-    SdlDosIntroFirework *fireworks, int count)
+static void SdlStartDosIntroFirework(SdlDosIntroFirework *firework)
 {
-    int index;
-
-    index = 0;
-    while (index < count && fireworks[index].frame != -1)
-        index++;
-    if (index == count)
-        return;
-    fireworks[index].frame = 0;
-    fireworks[index].x = RandomInRange(0, 319);
-    fireworks[index].y = RandomInRange(0, 127);
-    fireworks[index].variant = RandomInRange(0, 2);
+    firework->frame = 0;
+    firework->x = RandomInRange(0, 319);
+    firework->y = RandomInRange(0, 127);
+    firework->variant = RandomInRange(0, 2);
 }
 
 static int SdlDrawDosIntroFireworks(
     Viewport *viewport, struct Shape *titleShape,
     struct Shape *fireworkShape, SdlDosIntroFirework *fireworks,
-    short logoY)
+    int count, short logoY)
 {
     SdlDosIntroFirework *firework;
+    int active;
     int index;
 
     ClearViewport(viewport, cBlackColour);
     DrawSpriteDefault(viewport, 0, 0, titleShape, 0);
     SdlDrawDosIntroLogo(viewport, titleShape, logoY, 0x100);
-    index = 0;
-    while (index < SDL_PORT_DOS_INTRO_FIREWORK_COUNT) {
+    active = 0;
+    for (index = count - 1; index >= 0; index--) {
         firework = &fireworks[index];
         if (firework->frame >= 0) {
             DrawSpriteDefault(viewport, firework->x, firework->y,
                               fireworkShape,
                               (firework->frame +
                                       firework->variant * 8));
-            firework->frame++;
-            if (firework->frame == 8)
+            if (firework->frame == 0) {
+                SdlPlayDosSoundEffect(SDL_PORT_DOS_INTRO_FIREWORK_SOUND,
+                                      127, 127 - firework->x * 127 / 319,
+                                      index, 1);
+            }
+            if (++firework->frame == 8) {
+                SdlStopDosSoundEffect(index);
                 firework->frame = -1;
+            } else {
+                active++;
+            }
         }
-        index++;
     }
-    return SdlPresentDosIntroFrame(viewport);
+    return active;
 }
 
 void SdlPlayDosStartupIntro(void)
@@ -242,12 +249,12 @@ void SdlPlayDosStartupIntro(void)
     struct Shape *planetShape;
     SdlDosIntroFirework fireworks[SDL_PORT_DOS_INTRO_FIREWORK_COUNT];
     Viewport introViewport;
+    int activeFireworks;
     int actorDirection;
     int actorFrame;
     int actorMinimumFrame;
     int cueFrame;
     int distance;
-    int emptyFireworks;
     int fireworkFrame;
     int fireworkIndex;
     int finishingFireworks;
@@ -286,6 +293,7 @@ void SdlPlayDosStartupIntro(void)
                            cBlackColour);
     ClearInputKeyStatePreservingModifiers();
     FlushInputEvents();
+    SdlSetDosIntroEffects(1);
     previousMusicTrack = nCurrentMusicTrack;
     introMusic = nMusicPlaybackMode != 0 && nMusicPlaybackMode != 3;
     if (introMusic) {
@@ -411,17 +419,21 @@ void SdlPlayDosStartupIntro(void)
             ? SdlGetOriginFxMusicSequencePosition() : -1;
         if (synchronizedMusic && musicPosition < 0)
             synchronizedMusic = 0;
-        if (!finishingFireworks) {
-            if (!synchronizedMusic || musicPosition >= 4 ||
-                RandomInRange(0, 5) == 0) {
-                SdlStartDosIntroFirework(
-                    fireworks,
-                    SDL_PORT_DOS_INTRO_INITIAL_FIREWORK_COUNT);
+        if (!finishingFireworks && (!synchronizedMusic || musicPosition >= 4 ||
+                                    RandomInRange(0, 5) == 0)) {
+            for (fireworkIndex = 0;
+                 fireworkIndex < SDL_PORT_DOS_INTRO_INITIAL_FIREWORK_COUNT;
+                 fireworkIndex++) {
+                if (fireworks[fireworkIndex].frame == -1) {
+                    SdlStartDosIntroFirework(&fireworks[fireworkIndex]);
+                    break;
+                }
             }
         }
-        running = SdlDrawDosIntroFireworks(
+        activeFireworks = SdlDrawDosIntroFireworks(
             &introViewport, titleSections[0], titleSections[11],
-            fireworks, logoY);
+            fireworks, SDL_PORT_DOS_INTRO_INITIAL_FIREWORK_COUNT, logoY);
+        running = SdlPresentDosIntroFrame(&introViewport);
         fireworkFrame++;
         if (synchronizedMusic) {
             musicPosition = SdlGetOriginFxMusicSequencePosition();
@@ -430,38 +442,30 @@ void SdlPlayDosStartupIntro(void)
         } else if (fireworkFrame > 10) {
             finishingFireworks = 1;
         }
-        if (finishingFireworks) {
-            emptyFireworks = 0;
-            fireworkIndex = 0;
-            while (fireworkIndex <
-                   SDL_PORT_DOS_INTRO_INITIAL_FIREWORK_COUNT) {
-                if (fireworks[fireworkIndex].frame == -1)
-                    emptyFireworks++;
-                fireworkIndex++;
-            }
-            if (emptyFireworks ==
-                SDL_PORT_DOS_INTRO_INITIAL_FIREWORK_COUNT)
-                break;
-        }
+        if (finishingFireworks && activeFireworks == 0)
+            break;
     }
     if (running) {
         fireworkIndex = 0;
-        while (fireworkIndex < SDL_PORT_DOS_INTRO_FIREWORK_COUNT) {
-            fireworks[fireworkIndex].frame = 0;
-            fireworks[fireworkIndex].x = RandomInRange(0, 319);
-            fireworks[fireworkIndex].y = RandomInRange(0, 127);
-            fireworks[fireworkIndex].variant = RandomInRange(0, 2);
+        while (fireworkIndex < SDL_PORT_DOS_INTRO_FIREWORK_COUNT - 1) {
+            SdlStartDosIntroFirework(&fireworks[fireworkIndex]);
             fireworkIndex++;
         }
+        /* The last burst follows the volley on its fourth frame. */
         fireworkFrame = 0;
-        while (running && fireworkFrame < 8) {
-            running = SdlDrawDosIntroFireworks(
+        do {
+            if (fireworkFrame == 3)
+                SdlStartDosIntroFirework(
+                    &fireworks[SDL_PORT_DOS_INTRO_FIREWORK_COUNT - 1]);
+            activeFireworks = SdlDrawDosIntroFireworks(
                 &introViewport, titleSections[0], titleSections[11],
-                fireworks, logoY);
+                fireworks, SDL_PORT_DOS_INTRO_FIREWORK_COUNT, logoY);
+            running = SdlPresentDosIntroFrame(&introViewport);
             fireworkFrame++;
-        }
+        } while (running && activeFireworks != 0);
     }
 
+    SdlSetDosIntroEffects(0);
     if (introMusic) {
         nCurrentMusicTrack = previousMusicTrack;
         SdlStopOriginFxMusic();

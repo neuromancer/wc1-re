@@ -30,6 +30,8 @@ void SdlSetOriginFxPlayerBranch(SdlOriginFxPlayer *player, int branch);
 int SdlPlayOriginFxSoundEffect(
     SdlOriginFxPlayer *player, unsigned int soundNumber,
     int volume, int pan, int tag, int priority);
+void SdlSetOriginFxBaton(SdlOriginFxPlayer *player, int playing);
+void SdlStopOriginFxSoundEffect(SdlOriginFxPlayer *player, int tag);
 void SdlStopOriginFxSoundEffects(SdlOriginFxPlayer *player);
 void SdlMixOriginFxSoundEffects(
     SdlOriginFxPlayer *player, short *samples,
