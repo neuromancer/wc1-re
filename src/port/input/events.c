@@ -770,6 +770,7 @@ void SdlStartEventPump(void)
 void SdlPumpEvents(void)
 {
     SDL_Event event;
+    int redraw = 0;
 
     if (!g_bSdlWaitingPump)
         g_nSdlGamePumpCount++;
@@ -782,10 +783,6 @@ void SdlPumpEvents(void)
     SdlServiceOriginFxMusic();
     SdlNetTick();
     SdlRepeatMouseKeys();
-    /* The screenshot message goes on time where the game shows no new
-       frame. */
-    if (SdlScreenshotMessageChanged())
-        SdlWaitForVerticalBlank();
     while (SDL_PollEvent(&event)) {
         if (SdlHandleTownsTextInputEvent(&event))
             continue;
@@ -801,6 +798,10 @@ void SdlPumpEvents(void)
         case SDL_WINDOWEVENT:
             if (SdlHandleWindowEvent(&event.window))
                 return;
+            if ((event.window.event == SDL_WINDOWEVENT_EXPOSED ||
+                 event.window.event == SDL_WINDOWEVENT_RESTORED) &&
+                SDL_GetWindowFromID(event.window.windowID) == hMainWindow)
+                redraw = 1;
             break;
         case SDL_KEYDOWN:
         case SDL_KEYUP:
@@ -856,6 +857,10 @@ void SdlPumpEvents(void)
             break;
         }
     }
+    if (redraw)
+        SdlRedrawLastFrame();
+    else if (SdlScreenshotMessageChanged())
+        SdlWaitForVerticalBlank();
 }
 
 /* ThrottleFrameAndDrawFps reads the host's events while the game waits out

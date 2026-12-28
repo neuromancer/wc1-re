@@ -8,6 +8,7 @@
 static SDL_Renderer *g_pSdlRenderer;
 static unsigned int g_dwSdlStaticNoiseSeed = 0x1f123bb5U;
 static SDL_Texture *g_pSdlFrameTexture;
+static const unsigned char *g_pSdlPresentedPalette;
 static Uint32 g_adwSdlFramePixels[
     SDL_PORT_FRAME_WIDTH * SDL_PORT_FRAME_HEIGHT];
 
@@ -100,8 +101,7 @@ static int SdlComputeFrameDestRect(SDL_Rect *dest)
     int height;
     int width;
 
-    if (SDL_GetRendererOutputSize(g_pSdlRenderer, &width, &height) != 0 ||
-        width < 1 || height < 1)
+    if (SDL_GetRendererOutputSize(g_pSdlRenderer, &width, &height) != 0)
         return 0;
     *dest = SdlCalculateOutputViewport(width, height);
     return 1;
@@ -109,6 +109,7 @@ static int SdlComputeFrameDestRect(SDL_Rect *dest)
 
 void SdlShutdownVideo(void)
 {
+    g_pSdlPresentedPalette = 0;
     SdlGlRendererShutdown();
     if (g_pSdlFrameTexture != 0) {
         SDL_DestroyTexture(g_pSdlFrameTexture);
@@ -120,10 +121,10 @@ void SdlShutdownVideo(void)
     }
 }
 
-static const unsigned char *g_pSdlPresentedPalette;
-/* The indexed backend's last frame, before EGA dithering, to draw again. */
+/* The indexed backend's last frame and palette, before EGA dithering. */
 static unsigned char g_abSdlLastFrame[SDL_PORT_FRAME_WIDTH *
                                       SDL_PORT_FRAME_HEIGHT];
+static unsigned char g_abSdlLastPalette[256 * 4];
 
 /* Draws the frame in dest through the palette. */
 static int SdlDrawIndexedFrame(const unsigned char *pixels,
@@ -152,16 +153,13 @@ static int SdlDrawIndexedFrame(const unsigned char *pixels,
         SDL_RenderCopy(g_pSdlRenderer, g_pSdlFrameTexture, 0, dest) == 0;
 }
 
-int SdlPresentIndexedFrame(const unsigned char *pixels,
-                              const unsigned char *palette)
+static int SdlPresentFrame(const unsigned char *pixels,
+                           const unsigned char *palette)
 {
-    const unsigned char *frame;
     SDL_Rect dest;
     int pixel;
 
-    g_pSdlPresentedPalette = palette;
-    frame = pixels;
-    if (g_bEgaDitherEnabled && pixels != 0) {
+    if (g_bEgaDitherEnabled) {
         for (pixel = 0;
              pixel < SDL_PORT_FRAME_WIDTH * SDL_PORT_FRAME_HEIGHT;
              pixel++) {
@@ -177,11 +175,11 @@ int SdlPresentIndexedFrame(const unsigned char *pixels,
     }
     if (SdlUsingGlRenderer())
         return SdlGlRendererPresent(pixels, palette);
-    if (g_pSdlRenderer == 0 || g_pSdlFrameTexture == 0 || pixels == 0 ||
-        palette == 0 || !SdlComputeFrameDestRect(&dest))
+    if (g_pSdlRenderer == 0 || g_pSdlFrameTexture == 0 ||
+        !SdlComputeFrameDestRect(&dest))
         return 0;
-    if (frame != g_abSdlLastFrame)
-        memcpy(g_abSdlLastFrame, frame, sizeof(g_abSdlLastFrame));
+    if (dest.w == 0 || dest.h == 0)
+        return 1;
     /* A screenshot is the picture without its own message. */
     if (SdlScreenshotRequested()) {
         if (!SdlDrawIndexedFrame(pixels, palette, &dest))
@@ -195,6 +193,19 @@ int SdlPresentIndexedFrame(const unsigned char *pixels,
     return 1;
 }
 
+int SdlPresentIndexedFrame(const unsigned char *pixels,
+                           const unsigned char *palette)
+{
+    if (pixels == 0 || palette == 0)
+        return 0;
+    g_pSdlPresentedPalette = palette;
+    if (!SdlUsingGlRenderer()) {
+        memcpy(g_abSdlLastFrame, pixels, sizeof(g_abSdlLastFrame));
+        memcpy(g_abSdlLastPalette, palette, sizeof(g_abSdlLastPalette));
+    }
+    return SdlPresentFrame(pixels, palette);
+}
+
 /* Interpolated spaceflight frames present the screen with the game's
    palette as last presented. */
 int SdlPresentCurrentFrame(const unsigned char *pixels)
@@ -204,10 +215,22 @@ int SdlPresentCurrentFrame(const unsigned char *pixels)
     return SdlPresentIndexedFrame(pixels, g_pSdlPresentedPalette);
 }
 
+void SdlRedrawLastFrame(void)
+{
+    if (g_pSdlPresentedPalette == 0)
+        return;
+    if (SdlUsingGlRenderer())
+        SdlGlRendererWaitForVerticalBlank();
+    else
+        SdlPresentFrame(g_abSdlLastFrame, g_abSdlLastPalette);
+}
+
 void SdlWaitForVerticalBlank(void)
 {
     SDL_Rect dest;
 
+    /* Palette fades can wait for many retraces between game frames. */
+    SDL_PumpEvents();
     if (SdlUsingGlRenderer()) {
         SdlGlRendererWaitForVerticalBlank();
         return;
@@ -220,9 +243,9 @@ void SdlWaitForVerticalBlank(void)
        again; otherwise the texture holds it as it was. */
     if ((SdlScreenshotRequested() || SdlScreenshotMessageChanged()) &&
         g_pSdlPresentedPalette != 0 &&
-        SdlPresentIndexedFrame(g_abSdlLastFrame, g_pSdlPresentedPalette))
+        SdlPresentFrame(g_abSdlLastFrame, g_abSdlLastPalette))
         return;
-    if (!SdlComputeFrameDestRect(&dest)) {
+    if (!SdlComputeFrameDestRect(&dest) || dest.w == 0 || dest.h == 0) {
         SDL_Delay(1);
         return;
     }

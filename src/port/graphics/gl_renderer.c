@@ -723,10 +723,13 @@ static int RenderGlFrame(const unsigned char *pixels,
 
     if (g_renderer.window == 0 || g_renderer.context == 0)
         return 0;
-    if (SDL_GL_MakeCurrent(g_renderer.window, g_renderer.context) != 0)
-        return 0;
     SDL_GL_GetDrawableSize(g_renderer.window, &drawableWidth, &drawableHeight);
-    if (drawableWidth < 1 || drawableHeight < 1)
+    /* Keep the frame for the next expose while the drawable has no area. */
+    if (drawableWidth < 1 || drawableHeight < 1) {
+        SDL_Delay(1);
+        return 1;
+    }
+    if (SDL_GL_MakeCurrent(g_renderer.window, g_renderer.context) != 0)
         return 0;
     viewport = SdlCalculateOutputViewport(drawableWidth, drawableHeight);
     viewport.y = drawableHeight - viewport.y - viewport.h;

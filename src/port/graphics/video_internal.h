@@ -18,6 +18,7 @@ int SdlUsingGlRenderer(void);
 void SdlEnableEgaDither(void);
 int SdlConfigureVideoWindow(Uint32 *windowFlags);
 SDL_Rect SdlCalculateOutputViewport(int width, int height);
+void SdlRedrawLastFrame(void);
 int SdlMapLogicalToWindow(SDL_Window *window, int logicalX, int logicalY,
                              int *windowX, int *windowY);
 int SdlMapWindowToLogical(SDL_Window *window, int windowX, int windowY,

@@ -1116,6 +1116,16 @@ $(MODERN_OUT_DIR)/check-audio$(MODERN_EXE_SUFFIX): tests/audio_cleanup.cpp \
 		$^ $(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_NET_LIBS) \
 		$(MODERN_PLATFORM_LIBS) $(MODERN_DEAD_STRIP_FLAGS) -o $@
 
+.PHONY: check-video
+check-video: $(MODERN_OUT_DIR)/check-video$(MODERN_EXE_SUFFIX)
+	$<
+
+$(MODERN_OUT_DIR)/check-video$(MODERN_EXE_SUFFIX): tests/video.cpp \
+		$(MODERN_BASE_HOST_OBJS) $(MODERN_GAME_HOST_OBJS) $(MODERN_GAMEPLAY_OBJS) $(MODERN_IX_OBJS)
+	$(MODERN_CXX) $(MODERN_CPPFLAGS) $(MODERN_CXXFLAGS) $(MODERN_SANITIZER_FLAGS) \
+		$^ $(MODERN_SDL_LIBS) $(MODERN_LZO_LIBS) $(MODERN_NET_LIBS) \
+		$(MODERN_PLATFORM_LIBS) $(MODERN_DEAD_STRIP_FLAGS) -o $@
+
 # ---------------------------------------------------------------------------
 # Source browser
 # ---------------------------------------------------------------------------

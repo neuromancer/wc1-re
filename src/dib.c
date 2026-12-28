@@ -130,6 +130,8 @@ void ThrottleFrameAndDrawFps(HDC dc)
     }
 
 #ifdef SDL_PORT
+    /* The simulator and death camera draw without polling input (#74). */
+    SdlPumpEventsWhileWaiting();
     SdlPresentInterpolatedFlightFrames(nFrameDeadlineMs, nFrameIntervalMs);
     if (stMouseCursorState.viewport != 0 &&
         stMouseCursorState.viewport->pixels == pDIBImage) {
