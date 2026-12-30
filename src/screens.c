@@ -275,6 +275,10 @@ unsigned int AwardCampaignMedal(short medal)
     PreloadMusicTrackHook(MUSIC_MEDAL_GOLD);
 
     medalIndex = medal;
+#ifdef SDL_PORT
+    /* The DOS ceremony plays its opening cue until the hangar doors open (#76). */
+    spacetrack(MUSIC_MEDAL_CEREMONY, 2, 1);
+#else
     switch (medalIndex) {
     case 0:
     case 1:
@@ -288,6 +292,7 @@ unsigned int AwardCampaignMedal(short medal)
         spacetrack(MUSIC_MEDAL_GOLDEN_SUN, 1, -1);
         break;
     }
+#endif
 
     packet = FetchDiskPacketRetrying(
         asCampaignBriefingFiles[nCampaignDataSet],
