@@ -416,6 +416,17 @@ static int SdlIsScreenshotShortcut(const SDL_KeyboardEvent *event)
 #endif
 }
 
+/* Alt+X retains the original game's immediate exit shortcut. AltGr is not
+   treated as Alt: on international layouts it is Ctrl+Alt (or KMOD_MODE). */
+static int SdlIsAltXShortcut(const SDL_KeyboardEvent *event)
+{
+    Uint16 modifiers = event->keysym.mod | SDL_GetModState();
+
+    return event->keysym.scancode == SDL_SCANCODE_X &&
+        (modifiers & KMOD_ALT) != 0 &&
+        (modifiers & (KMOD_CTRL | KMOD_GUI | KMOD_MODE)) == 0;
+}
+
 static void SdlToggleFullscreen(Uint32 windowId)
 {
     SDL_Window *window;
@@ -470,6 +481,11 @@ int SdlHandleSwcEvent(SDL_Window *window, SDL_Event *event, int flight)
         return 0;
     case SDL_KEYDOWN:
     case SDL_KEYUP:
+        if (SdlIsAltXShortcut(&event->key)) {
+            if (event->type == SDL_KEYDOWN && !event->key.repeat)
+                ShutdownGameWindow();
+            return 1;
+        }
         if (SdlIsFullscreenShortcut(&event->key)) {
             if (event->type == SDL_KEYDOWN && !event->key.repeat)
                 SdlToggleFullscreen(SDL_GetWindowID(window));
@@ -615,6 +631,11 @@ static int SdlHandleKeyboardEvent(const SDL_KeyboardEvent *event)
     SDL_Keycode symbol;
 
     pressed = event->type == SDL_KEYDOWN;
+    if (SdlIsAltXShortcut(event)) {
+        if (pressed && event->repeat == 0)
+            ShutdownGameWindow();
+        return 1;
+    }
     if (pressed && event->repeat == 0 && event->keysym.sym == SDLK_q &&
         (event->keysym.mod & KMOD_GUI) != 0) {
         ShutdownGameWindow();
