@@ -1352,11 +1352,20 @@ unsigned int IsVectorWithinRange(FixedVector *vector, short range)
 unsigned int shrink_vector(FixedVector *vector)
 {
     unsigned int shrinking;
+    int component;
 
+    /* FixedVector is packed and can lie at an odd address inside a
+     * packed record: each component goes through an aligned copy. */
     do {
-        shrinking = shrink(&vector->x);
-        shrinking |= shrink(&vector->y);
-        shrinking |= shrink(&vector->z);
+        component = vector->x;
+        shrinking = shrink(&component);
+        vector->x = component;
+        component = vector->y;
+        shrinking |= shrink(&component);
+        vector->y = component;
+        component = vector->z;
+        shrinking |= shrink(&component);
+        vector->z = component;
     } while (shrinking != 0);
     return 0;
 }
