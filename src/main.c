@@ -1549,6 +1549,7 @@ int HandleSpaceFlightControls(void)
     int control;
     int selectedWeapon;
     short wingman;
+    short target;
 
     player_input();
     players_flight_dynamics();
@@ -1559,6 +1560,10 @@ int HandleSpaceFlightControls(void)
 
     if (nTrainSimActive == 0) {
         switch (bCurrentKey) {
+        case SCAN_F:
+            if (notRepeated)
+                select_all_guns();
+            break;
         case SCAN_1:
         case SCAN_2:
         case SCAN_3:
@@ -1929,6 +1934,16 @@ int HandleSpaceFlightControls(void)
         }
         break;
     case SCAN_T:
+        if (control != 0) {
+            if (notRepeated && nTrainSimActive == 0) {
+                target = acShipTargetTable[0];
+                if (target != -1 && !unactive(target) &&
+                    aeObjectClass[target] == OBJECT_CLASS_SHIP &&
+                    aeShipSide[target] == SIDE_KILRATHI)
+                    request(0, target, 4);
+            }
+            return 0;
+        }
         if (notRepeated) {
             SelectCockpitVduMode(VDU_RIGHT, VDU_MODE_TARGET);
             return 0;
@@ -2022,6 +2037,17 @@ int HandleSpaceFlightControls(void)
         }
         break;
     case SCAN_L:
+        if (control != 0) {
+            if (notRepeated && nTrainSimActive == 0) {
+                target = acShipTargetTable[0];
+                if (target != -1 && !unactive(target) &&
+                    aeShipSide[target] == aeShipSide[0] &&
+                    aeObjectTypeList[target] == OBJECT_TYPE_TIGERS_CLAW &&
+                    bLandingAuthorized == 0)
+                    request(0, target, 12);
+            }
+            return 0;
+        }
         if (notRepeated) {
             nTargetLockMode =
                 (nTargetLockMode == 0);
@@ -2032,6 +2058,15 @@ int HandleSpaceFlightControls(void)
             }
         } else {
             init_player_input();
+            return 0;
+        }
+        break;
+    case SCAN_K:
+        if (control != 0) {
+            if (notRepeated && nTrainSimActive == 0 &&
+                (wingman = nYourWingman) != -1 &&
+                nAutoEngageTimer != -1)
+                request(0, wingman, 8);
             return 0;
         }
         break;

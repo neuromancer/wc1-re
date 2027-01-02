@@ -96,6 +96,20 @@ unsigned int select_new_gun(void)
     return 0;
 }
 
+/* Select every available projectile weapon, using WC1's existing 0x80 mode. */
+unsigned int select_all_guns(void)
+{
+    eSelectedGunType = (enum ObjectType)select_guns(0, 0x80);
+#ifdef SDL_PORT
+    /* Keep the SWC cockpit's native gun-selection notice in step. */
+    if (SdlSwcFlightActive())
+        anSwcWeaponNoticeTicks[0] = 15;
+#endif
+    if (get_mode(VDU_LEFT) == VDU_MODE_WEAPONS)
+        InvalidateVduMode(VDU_LEFT);
+    return 0;
+}
+
 /* Function start: 0x42AE50 */
 unsigned int select_new_release_weapon(enum ObjectType preferredType)
 {
