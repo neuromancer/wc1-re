@@ -284,9 +284,18 @@ void init_hazard(short obj, FixedVector position, short moving)
                              &aShipPositionsArray[obj]);
     }
     if (type == OBJECT_TYPE_SPACE_MINE) {
-        align((short *)&aShipPositionsArray[obj].x, 200);
-        align((short *)&aShipPositionsArray[obj].y, 200);
-        align((short *)&aShipPositionsArray[obj].z, 200);
+        /* (through an aligned copy: FixedVector is packed) */
+        int component;
+
+        component = aShipPositionsArray[obj].x;
+        align((short *)&component, 200);
+        aShipPositionsArray[obj].x = component;
+        component = aShipPositionsArray[obj].y;
+        align((short *)&component, 200);
+        aShipPositionsArray[obj].y = component;
+        component = aShipPositionsArray[obj].z;
+        align((short *)&component, 200);
+        aShipPositionsArray[obj].z = component;
     }
     nActiveHazards++;
     asObjectCounterArray[obj] = 0;
